@@ -2,14 +2,14 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.dependencyghost.mobile'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.dependencyghost.standalone'
         minSdk 21
-        targetSdk 28
-        versionCode 20261214
-        versionName '8.0'
+        targetSdk 36
+        versionCode 20261215
+        versionName '8.1'
     }
 }
 
