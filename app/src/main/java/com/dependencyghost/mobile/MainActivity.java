@@ -1,15 +1,24 @@
 package com.dependencyghost.mobile;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.print.PrintManager;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.text.InputType;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
 import android.widget.FrameLayout;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
-import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -18,15 +27,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.json.JSONArray;
@@ -34,16 +42,22 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private WebView appView;
-    private WebView scanView;
     private FrameLayout rootView;
+    private InteractiveBrowserView browserOverlay;
     private WebViewAssetLoader assetLoader;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<String> requestHosts = new LinkedHashSet<>();
     private final Set<String> requestOrigins = new LinkedHashSet<>();
+    private final List<JSONObject> interactionEvents = new ArrayList<>();
     private String scanHost = "";
+    private String initialScanUrl = "";
+    private String latestPageUrl = "";
     private String activeSessionId = "";
-    private boolean scanFinished = false;
+    private JSONObject latestPageSnapshot = new JSONObject();
+    private int loadedPages = 0;
+    private boolean browserFinalizing = false;
     private boolean resultDelivered = false;
+    private long scanGeneration = 0;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -156,107 +170,279 @@ public class MainActivity extends Activity {
 
     private void beginScan(String rawUrl) {
         resultDelivered = false;
+        browserFinalizing = false;
         try {
-            URL parsed = new URL(rawUrl.trim().contains("://") ? rawUrl.trim() : "https://" + rawUrl.trim());
-            if (!parsed.getProtocol().equalsIgnoreCase("https") && !parsed.getProtocol().equalsIgnoreCase("http")) throw new Exception("Only HTTP and HTTPS URLs are supported.");
+            String candidate = rawUrl == null ? "" : rawUrl.trim();
+            if (candidate.isEmpty()) throw new Exception("Enter a website such as google.com.");
+            URL parsed = new URL(candidate.matches("(?i)^https?://.*") ? candidate : "https://" + candidate);
+            if (!parsed.getProtocol().equalsIgnoreCase("https") && !parsed.getProtocol().equalsIgnoreCase("http")) throw new Exception("Only HTTP and HTTPS websites are supported.");
             if (parsed.getUserInfo() != null) throw new Exception("URLs containing usernames or passwords are not accepted.");
-            if (!isPublicHost(parsed.getHost())) throw new Exception("This address resolves to a private or reserved network. Scan blocked.");
+            if (browserOverlay != null) closeBrowserOverlay();
             String url = parsed.toString();
-            scanHost = parsed.getHost().toLowerCase(Locale.US);
-            requestHosts.clear();
-            requestOrigins.clear();
-            scanFinished = false;
-            resultDelivered = false;
-            disposeScanView();
-            scanView = new WebView(this);
-            scanView.setAlpha(0f);
-            scanView.setTranslationX(-10000f);
-            rootView.addView(scanView, new FrameLayout.LayoutParams(1, 1));
-            WebSettings s = scanView.getSettings();
-            s.setJavaScriptEnabled(true);
-            s.setDomStorageEnabled(true);
-            s.setLoadsImagesAutomatically(true);
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-            scanView.setWebViewClient(new WebViewClient() {
-                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                    String host = request.getUrl().getHost();
-                    if (host != null) {
-                        try {
-                            if (!isPublicHost(host)) return blockedResponse();
-                            URL requested = new URL(request.getUrl().toString());
-                            String authority = requested.getHost().toLowerCase(Locale.US) + (requested.getPort() == -1 ? "" : ":" + requested.getPort());
-                            String origin = requested.getProtocol().toLowerCase(Locale.US) + "://" + authority;
-                            synchronized (requestHosts) { requestHosts.add(host.toLowerCase(Locale.US)); requestOrigins.add(request.getMethod().toUpperCase(Locale.US) + "\t" + origin); }
-                        } catch (Exception ignored) { return blockedResponse(); }
+            String host = parsed.getHost();
+            long generation = ++scanGeneration;
+            Toast.makeText(this, "Checking the website address…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                boolean publicHost = MainActivity.this.isPublicHost(host);
+                handler.post(() -> {
+                    if (generation != scanGeneration || resultDelivered || isFinishing() || isDestroyed()) return;
+                    if (!publicHost) {
+                        fail("This address resolves to a private or reserved network. Browsing blocked.");
+                        return;
                     }
-                    return super.shouldInterceptRequest(view, request);
-                }
-                @Override public void onPageFinished(WebView view, String loadedUrl) {
-                    if (scanFinished) return;
-                    scanFinished = true;
-                    view.evaluateJavascript("(function(){var a=[...document.querySelectorAll('a[href]')].map(x=>{var u=new URL(x.href);return{href:u.origin+u.pathname,text:(x.innerText||x.textContent||'').trim().slice(0,120)}}).filter(x=>/(privacy|cookie|data-protection|legal)/i.test(x.href+' '+x.text)).slice(0,80);var f=[...document.querySelectorAll('input,select,textarea')].map(x=>({type:x.type||x.tagName.toLowerCase(),name:x.name||'',id:x.id||'',placeholder:x.placeholder||'',label:(x.labels&&x.labels[0]?x.labels[0].innerText:'')||'',required:!!x.required}));var b=[...document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].map(x=>(x.innerText||x.value||x.getAttribute('aria-label')||'').trim()).filter(x=>/(cookie|consent|accept|reject|privacy|preferences)/i.test(x)).slice(0,30);var c=document.cookie.split(';').map(x=>x.split('=')[0].trim()).filter(Boolean).join('; ');return JSON.stringify({url:location.href,title:document.title,links:a,forms:f,buttons:b,cookies:c})})()", value -> {
-                        try {
-                            String decoded = value == null ? "null" : value;
-                            if (decoded.startsWith("\"") && decoded.endsWith("\"")) decoded = new org.json.JSONTokener(decoded).nextValue().toString();
-                            JSONObject page = new JSONObject(decoded);
-                            finishWithPolicy(page, url);
-                        } catch (Exception e) { fail("The page loaded, but its scan data could not be read: " + safeMessage(e)); }
-                    });
-                }
-                @Override public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError error) {
-                    if (req.isForMainFrame() && !scanFinished) fail("Could not load the website: " + error.getDescription());
-                }
-            });
-            handler.postDelayed(() -> { if (!scanFinished) fail("Scan timed out. Try another website or retry later."); }, 30000);
-            handler.postDelayed(() -> { if (!resultDelivered) fail("Privacy analysis timed out. Try again later."); }, 65000);
-            CookieManager cookieManager = CookieManager.getInstance();
-            cookieManager.removeAllCookies(success -> {
-                cookieManager.flush();
-                if (scanView != null && !scanFinished) scanView.loadUrl(url);
-            });
-        } catch (Exception e) { fail("Invalid or unsafe URL: " + safeMessage(e)); }
+                    openInteractiveBrowser(url, host);
+                });
+            }, "DependencyGhostHostCheck").start();
+        } catch (Exception e) {
+            fail("Could not validate the requested public HTTP/HTTPS URL. Check the address and try again.");
+        }
     }
 
-    private void finishWithPolicy(JSONObject page, String startUrl) {
-        new Thread(() -> {
-            JSONObject result = new JSONObject();
-            try {
-                JSONArray links = page.optJSONArray("links");
-                String policyUrl = "";
-                if (links != null) for (int i=0;i<links.length();i++) {
-                    JSONObject link = links.optJSONObject(i); if (link == null) continue;
-                    String href = link.optString("href", "");
-                    String label = link.optString("text", "");
-                    String candidate = (href + " " + label).toLowerCase(Locale.US);
-                    if (candidate.matches(".*(privacy|cookie|data-protection|legal).*") && sameSite(startUrl, href)) { policyUrl = href; break; }
+    private void openInteractiveBrowser(String url, String host) {
+        initialScanUrl = url;
+        latestPageUrl = safeOrigin(url);
+        scanHost = host.toLowerCase(Locale.US);
+        loadedPages = 0;
+        latestPageSnapshot = new JSONObject();
+        interactionEvents.clear();
+        synchronized (requestHosts) { requestHosts.clear(); }
+        synchronized (requestOrigins) { requestOrigins.clear(); }
+        appView.setVisibility(View.INVISIBLE);
+        recordInteractiveEvent("user_action", "Interactive inspection started", "The in-app browser is ready. Browse and interact with the website, then tap Report to review captured Timeline, Network, DOM, Console and Graph evidence. Form values and cookie values are not recorded.", "observed", "Android WebView", latestPageUrl);
+
+        browserOverlay = new InteractiveBrowserView(this, initialScanUrl, new InteractiveBrowserView.Listener() {
+            @Override public boolean isPublicHost(String requestedHost) {
+                return MainActivity.this.isPublicHost(requestedHost);
+            }
+            @Override public void onRequest(String method, String origin) {
+                handler.post(() -> {
+                    if (resultDelivered || browserFinalizing) return;
+                    String requestMethod = method == null ? "GET" : method.toUpperCase(Locale.US);
+                    String requestHost = "";
+                    try { requestHost = new URL(origin).getHost().toLowerCase(Locale.US); } catch (Exception ignored) { }
+                    boolean fresh;
+                    synchronized (requestOrigins) { fresh = requestOrigins.size() < 350 && requestOrigins.add(requestMethod + "\t" + origin); }
+                    if (!requestHost.isEmpty()) synchronized (requestHosts) { if (requestHosts.size() < 300) requestHosts.add(requestHost); }
+                    if (!fresh || interactionEvents.size() >= 350) return;
+                    String requestId = "req-" + System.nanoTime();
+                    WebView current = browserOverlay == null ? null : browserOverlay.getWebView();
+                    Runnable saveWithoutAction = () -> saveNetworkEvent(requestId, requestMethod, origin, "");
+                    if (current == null) { saveWithoutAction.run(); return; }
+                    current.evaluateJavascript("Date.now()-(window.__dgCurrentActionAt||0)<10000?(window.__dgCurrentActionId||''):''", value -> {
+                        String actionId = value == null ? "" : value;
+                        if (actionId.length() >= 2 && actionId.startsWith("\"") && actionId.endsWith("\"")) actionId = actionId.substring(1, actionId.length() - 1);
+                        saveNetworkEvent(requestId, requestMethod, origin, actionId);
+                    });
+                });
+            }
+            @Override public void onNavigationStarted(String visitedUrl) {
+                if (resultDelivered) return;
+                loadedPages++;
+                latestPageUrl = safeOrigin(visitedUrl);
+                recordInteractiveEvent("navigation", "Page navigation started", "Visited page " + Math.min(loadedPages, 999) + ". Only the website origin is recorded.", "observed", "Android WebView navigation", latestPageUrl);
+            }
+            @Override public void onPageSnapshot(JSONObject page) {
+                recordPageSnapshot(page);
+            }
+            @Override public void onUserAction(String actionId, String target) {
+                if (actionId == null || actionId.isEmpty()) return;
+                int before = interactionEvents.size();
+                recordInteractiveEvent("user_action", "User clicked an interactive element", "A click on a " + (target == null ? "element" : target) + " was observed. Element text, entered data and form values are not captured.", "observed", "Android WebView click monitor", latestPageUrl);
+                if (interactionEvents.size() > before) {
+                    try { interactionEvents.get(interactionEvents.size() - 1).put("action_id", actionId); } catch (Exception ignored) { }
                 }
-                JSONObject policy = policyUrl.isEmpty() ? new JSONObject() : fetchPolicy(policyUrl, startUrl);
-                if (policy.optString("url", "").isEmpty()) {
-                    URL origin = new URL(startUrl);
-                    String base = origin.getProtocol() + "://" + origin.getAuthority();
-                    String[] paths = {"/privacy", "/privacy-policy", "/legal/privacy", "/cookie-policy"};
-                    for (String path : paths) {
-                        JSONObject candidate = fetchPolicy(base + path, startUrl);
-                        if (!candidate.optString("url", "").isEmpty()) { policy = candidate; break; }
-                    }
+            }
+            @Override public void onDomMutations(int count, String types, String actionId) {
+                int before = interactionEvents.size();
+                recordInteractiveEvent("dom_mutation", "DOM changed while browsing", Math.min(count, 10000) + " DOM changes observed (" + types + "). Page text and form values were not captured.", "observed", "Android WebView DOM monitor", latestPageUrl);
+                if (actionId != null && !actionId.isEmpty() && interactionEvents.size() > before) {
+                    try { interactionEvents.get(interactionEvents.size() - 1).put("action_id", actionId); } catch (Exception ignored) { }
                 }
-                synchronized (requestHosts) {
-                    JSONArray hosts = new JSONArray(); for (String h : requestHosts) hosts.put(h);
-                    JSONArray origins = new JSONArray(); for (String request : requestOrigins) origins.put(request);
-                    result.put("requestHosts", hosts);
-                    result.put("requestOrigins", origins);
+            }
+            @Override public void onConsoleMessage(String level, String source, int line) {
+                String safeSource = safeOrigin(source == null ? "" : source);
+                String detail = "Console message text was omitted because it can contain secrets or personal data. Source origin: " + (safeSource.isEmpty() ? "unavailable" : safeSource) + "; line: " + Math.max(0, line) + ".";
+                recordInteractiveEvent("console", "Website console " + (level == null ? "warning" : level.toLowerCase(Locale.US)), detail, "observed", safeSource.isEmpty() ? "Website console" : safeSource, latestPageUrl);
+            }
+            @Override public void onPageError(String visitedUrl, String message) {
+                recordInteractiveEvent("api_error", "Website navigation or HTTP error", message == null ? "Page load error." : message, "observed", "Android WebView", safeOrigin(visitedUrl));
+            }
+            @Override public void onReturnToReport() {
+                finalizeInteractiveInspection();
+            }
+        });
+        rootView.addView(browserOverlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void saveNetworkEvent(String requestId, String method, String origin, String actionId) {
+        if (resultDelivered || browserFinalizing || interactionEvents.size() >= 350) return;
+        try {
+            JSONObject event = new JSONObject();
+            event.put("id", "px_web_" + requestId);
+            event.put("request_id", requestId);
+            event.put("type", "network_request");
+            event.put("label", method + " " + origin + " (origin only)");
+            event.put("detail", "Request observed by the Android WebView. URL path and query, headers, payload, response body and transfer purpose are not captured. Any nearby tap association is temporal evidence, not proof of causation.");
+            event.put("time", timestampUtc()); event.put("evidence", "observed");
+            event.put("source", "Android WebView — initiator unavailable");
+            event.put("method", method); event.put("url", origin);
+            if (actionId != null && actionId.matches("tap-[0-9]+-[0-9]+")) event.put("action_id", actionId);
+            interactionEvents.add(event);
+        } catch (Exception ignored) { }
+    }
+
+    private void recordPageSnapshot(JSONObject page) {
+        if (page == null || resultDelivered) return;
+        try {
+            String pageUrl = safeOrigin(page.optString("url", latestPageUrl));
+            if (!pageUrl.isEmpty()) latestPageUrl = pageUrl;
+            page.put("url", latestPageUrl);
+            page.put("cookies", cookieNames(page.optString("cookies", "")));
+            latestPageSnapshot = new JSONObject(page.toString());
+            JSONArray forms = page.optJSONArray("forms");
+            JSONArray links = page.optJSONArray("links");
+            JSONArray buttons = page.optJSONArray("buttons");
+            JSONArray tagCounts = page.optJSONArray("tagCounts");
+            StringBuilder detail = new StringBuilder("URL: ").append(latestPageUrl)
+                    .append("\nTitle: ").append(page.optString("title", "(untitled page)"))
+                    .append("\nDOM structure: ").append(page.optInt("domElements", 0)).append(" elements; common tags: ").append(tagCounts == null ? "not available" : join(tagCounts, ", "))
+                    .append("; ").append(links == null ? 0 : links.length()).append(" policy/legal links, ")
+                    .append(forms == null ? 0 : forms.length()).append(" form controls, ")
+                    .append(buttons == null ? 0 : buttons.length()).append(" consent-related controls.");
+            if (forms != null && forms.length() > 0) {
+                detail.append("\nForm metadata only: ");
+                for (int i = 0; i < forms.length() && i < 12; i++) {
+                    JSONObject field = forms.optJSONObject(i);
+                    if (field == null) continue;
+                    if (i > 0) detail.append("; ");
+                    detail.append(firstNonEmpty(field.optString("label", ""), field.optString("name", ""), field.optString("id", ""), field.optString("type", "field")))
+                            .append(" (").append(classifyField(field)).append(")");
                 }
-                page.put("url", redactQuery(page.optString("url", startUrl)));
-                result.put("page", page);
-                result.put("policy", policy);
-                result.put("scanUrl", redactQuery(startUrl));
-                String cookieHeader = CookieManager.getInstance().getCookie(startUrl);
-                page.put("cookies", cookieNames(page.optString("cookies", "")));
-                result.put("cookieHeader", cookieNames(cookieHeader == null ? "" : cookieHeader));
-                String json = result.toString();
-                handler.post(() -> deliver(json));
-            } catch (Exception e) { fail("Scan could not be completed: " + safeMessage(e)); }
-        }).start();
+            }
+            detail.append("\nFull page text, input values and cookie values are excluded; JavaScript-readable cookie names only are retained.");
+            recordInteractiveEvent("page_snapshot", "Page DOM snapshot: " + page.optString("title", "(untitled page)"), detail.toString(), "observed", "Android WebView DOM snapshot", latestPageUrl);
+        } catch (Exception ignored) { }
+    }
+
+    private void recordInteractiveEvent(String type, String label, String detail, String evidence, String source, String url) {
+        if (resultDelivered || interactionEvents.size() >= 500) return;
+        try {
+            JSONObject event = new JSONObject();
+            event.put("id", "px_interaction_" + System.nanoTime() + "_" + interactionEvents.size());
+            event.put("type", type);
+            event.put("label", label == null ? type : label.substring(0, Math.min(label.length(), 180)));
+            event.put("detail", detail == null ? "" : detail.substring(0, Math.min(detail.length(), 1600)));
+            event.put("time", timestampUtc());
+            event.put("evidence", evidence == null ? "observed" : evidence);
+            event.put("source", source == null ? "Android WebView" : source.substring(0, Math.min(source.length(), 240)));
+            if (url != null && !url.isEmpty()) event.put("url", safeOrigin(url));
+            interactionEvents.add(event);
+        } catch (Exception ignored) { }
+    }
+
+    private void finalizeInteractiveInspection() {
+        if (browserOverlay == null || browserFinalizing || resultDelivered) return;
+        browserFinalizing = true;
+        InteractiveBrowserView current = browserOverlay;
+        current.captureCurrentPage(new InteractiveBrowserView.SnapshotCallback() {
+            @Override public void onSnapshot(JSONObject page) {
+                recordPageSnapshot(page);
+                completeInteractiveInspection();
+            }
+            @Override public void onError(Exception error) {
+                recordInteractiveEvent("page_snapshot", "Final page snapshot unavailable", "The report uses the most recent page snapshot captured before Report was tapped; the latest DOM snapshot could not be read.", "inferred", "Android WebView DOM snapshot", latestPageUrl);
+                completeInteractiveInspection();
+            }
+        });
+        handler.postDelayed(() -> {
+            if (!resultDelivered && browserFinalizing) {
+                recordInteractiveEvent("page_snapshot", "Final page snapshot unavailable", "The report uses the most recent page snapshot captured before Report was tapped; the latest DOM snapshot did not finish in time.", "inferred", "Android WebView DOM snapshot", latestPageUrl);
+                completeInteractiveInspection();
+            }
+        }, 3000);
+    }
+
+    private void completeInteractiveInspection() {
+        if (resultDelivered) return;
+        resultDelivered = true;
+        String id = activeSessionId;
+        activeSessionId = "";
+        try {
+            JSONArray hosts = new JSONArray();
+            JSONArray origins = new JSONArray();
+            synchronized (requestHosts) { for (String host : requestHosts) hosts.put(host); }
+            synchronized (requestOrigins) { for (String origin : requestOrigins) origins.put(origin); }
+            JSONObject scan = new JSONObject();
+            JSONObject page = latestPageSnapshot == null ? new JSONObject() : new JSONObject(latestPageSnapshot.toString());
+            if (page.optString("url", "").isEmpty()) page.put("url", latestPageUrl);
+            scan.put("page", page);
+            scan.put("policy", new JSONObject());
+            scan.put("scanUrl", initialScanUrl.isEmpty() ? latestPageUrl : safeOrigin(initialScanUrl));
+            scan.put("requestHosts", hosts);
+            scan.put("requestOrigins", new JSONArray());
+            scan.put("cookieHeader", page.optString("cookies", ""));
+            JSONArray summary = buildPrivacyEvents(scan);
+            JSONArray events = new JSONArray();
+            for (JSONObject event : interactionEvents) events.put(event);
+            for (int i = 0; i < summary.length(); i++) events.put(summary.getJSONObject(i));
+            if (!id.isEmpty()) {
+                for (int i = 0; i < events.length(); i++) {
+                    JSONObject event = events.getJSONObject(i);
+                    String status = i == events.length() - 1 ? "completed" : "recording";
+                    String script = "if(window.__dgUpdateLocalSession){window.__dgUpdateLocalSession(" + JSONObject.quote(id) + "," + JSONObject.quote(event.toString()) + "," + JSONObject.quote(status) + ");}";
+                    appView.evaluateJavascript(script, null);
+                }
+            } else {
+                JSONObject legacy = new JSONObject(scan.toString());
+                legacy.put("events", events);
+                appView.evaluateJavascript("if(window.onNativeScan){window.onNativeScan(" + JSONObject.quote(legacy.toString()) + ");}", null);
+            }
+        } catch (Exception e) {
+            sendSessionError(id, "Could not format inspection evidence: " + safeMessage(e));
+        }
+        closeBrowserOverlay();
+    }
+
+    private void closeBrowserOverlay() {
+        if (browserOverlay != null) {
+            InteractiveBrowserView old = browserOverlay;
+            browserOverlay = null;
+            if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+            old.dispose();
+        }
+        if (appView != null) appView.setVisibility(View.VISIBLE);
+        browserFinalizing = false;
+        latestPageSnapshot = new JSONObject();
+        initialScanUrl = "";
+        latestPageUrl = "";
+        scanHost = "";
+        interactionEvents.clear();
+        synchronized (requestHosts) { requestHosts.clear(); }
+        synchronized (requestOrigins) { requestOrigins.clear(); }
+    }
+
+    private void fail(String message) {
+        handler.post(() -> {
+            if (resultDelivered) return;
+            resultDelivered = true;
+            scanGeneration++;
+            String id = activeSessionId;
+            activeSessionId = "";
+            if (!id.isEmpty()) sendSessionError(id, message);
+            else if (appView != null) appView.evaluateJavascript("if(window.onNativeScanError){window.onNativeScanError(" + JSONObject.quote(message) + ");}", null);
+            closeBrowserOverlay();
+        });
+    }
+
+    private void sendSessionError(String id, String message) {
+        try {
+            JSONObject event = new JSONObject();
+            event.put("id", "px_error_" + System.nanoTime()); event.put("type", "api_error");
+            event.put("label", "Privacy inspection did not complete"); event.put("detail", message);
+            event.put("time", timestampUtc()); event.put("evidence", "observed"); event.put("source", "on-device scanner");
+            String script = "if(window.__dgUpdateLocalSession){window.__dgUpdateLocalSession(" + JSONObject.quote(id) + "," + JSONObject.quote(event.toString()) + ",\"failed\");}";
+            if (appView != null) appView.evaluateJavascript(script, null);
+        } catch (Exception ignored) { }
     }
 
     private JSONArray buildPrivacyEvents(JSONObject scan) throws Exception {
@@ -266,7 +452,7 @@ public class MainActivity extends Activity {
         if (page == null) page = new JSONObject();
         String url = scan.optString("scanUrl", page.optString("url", ""));
         String title = page.optString("title", "(untitled page)");
-        addEvent(events, "user_action", "Website inspected: " + title, "On-device page scan completed. URL: " + url + ". The scan did not submit forms, activate consent buttons, or send test values.", "observed", url);
+        addEvent(events, "user_action", "Website inspected: " + title, "Interactive on-device browser inspection completed. Start URL: " + url + ". Forms were not submitted and consent buttons were not activated by the app.", "observed", url);
 
         JSONArray hosts = scan.optJSONArray("requestHosts");
         JSONArray origins = scan.optJSONArray("requestOrigins");
@@ -312,31 +498,14 @@ public class MainActivity extends Activity {
                         "Heuristic text match; not a legal interpretation. Excerpt: " + matched.substring(0, Math.min(500, matched.length())), "inferred", policyUrl);
             }
         } else {
-            addEvent(events, "api_error", "Privacy policy text not found", "The scan did not retrieve a same-site privacy policy from links or common paths. A policy may exist elsewhere or require interaction.", "inferred", url);
+            addEvent(events, "user_action", "Policy text not analyzed", "Interactive mode does not fetch or interpret policy text in the background. The user can navigate to a privacy page in the in-app browser; its bounded DOM structure is captured like other visited pages.", "inferred", url);
         }
 
-        int thirdPartyHosts = 0;
-        if (hosts != null) for (int i = 0; i < hosts.length(); i++) if (!hosts.optString(i, "").equalsIgnoreCase(scanHost)) thirdPartyHosts++;
-        StringBuilder comparison = new StringBuilder("Heuristic declaration/observation comparison only. ");
-        if (policyText.isEmpty()) comparison.append("No policy text was retrieved, so declared collection could not be compared. ");
-        else comparison.append("Policy keywords were compared with visible form fields, JavaScript-readable cookie names, and requested hosts. ");
-        comparison.append("This is not a controlled consent-before/after experiment; a request host or form field alone does not establish collection, purpose, or policy violation.");
-        addEvent(events, "api_response", "Policy and observed-surface comparison", comparison.toString(), "inferred", url);
-
-        int score = 0;
-        StringBuilder scoreFactors = new StringBuilder();
-        if (policyText.isEmpty()) { score += 18; scoreFactors.append("+18 policy text not found; "); }
-        if (!policyText.matches("(?is).*\\b(retain|retention|storage period|delete).*")) { score += 15; scoreFactors.append("+15 no clear retention keyword found; "); }
-        if (policyText.matches("(?is).*(share|disclos|third[- ]party|partner|service provider).*")) { score += 20; scoreFactors.append("+20 policy mentions sharing/disclosure; "); }
-        if (forms != null && forms.length() > 0) { score += 10; scoreFactors.append("+10 visible form fields present (not judged unnecessary); "); }
-        if (thirdPartyHosts > 0) { score += 15; scoreFactors.append("+15 one or more non-page hosts observed; "); }
-        boolean consentControls = buttons != null && buttons.length() > 0;
-        if (!consentControls) { score += 20; scoreFactors.append("+20 consent controls not identified on initial page; "); }
-        score = Math.min(100, score);
-        String band = score <= 25 ? "Lower concern" : score <= 50 ? "Moderate concern" : score <= 75 ? "High concern" : "Very high concern";
-        addEvent(events, "api_response", "Heuristic privacy score: " + score + "/100 — " + band,
-                "Prototype factors: " + (scoreFactors.length() == 0 ? "no listed factors triggered" : scoreFactors.toString()) + "Score bands: 0–25 lower, 26–50 moderate, 51–75 high, 76–100 very high. A missing keyword or observed connection is not proof of wrongdoing; this is not a legal or official standard.", "inferred", url);
-        addEvent(events, "user_action", "Scan limitations", "The scan did not perform automatic before/after consent trials, submit forms, inspect encrypted payloads, or expose full cookie attributes (Secure, HttpOnly, SameSite, expiry). Findings should be treated as screening evidence only.", "observed", "on-device scanner");
+        StringBuilder comparison = new StringBuilder("Interactive browsing evidence only. ");
+        comparison.append("The capture can include multiple user-visited websites, so a single-site privacy score or declared/observed comparison is intentionally not calculated. ");
+        comparison.append("Network origins, DOM snapshots and warnings are observations; they do not by themselves prove collection, purpose, or policy violation.");
+        addEvent(events, "api_response", "Interactive evidence — no aggregate score", comparison.toString(), "inferred", url);
+        addEvent(events, "user_action", "Interactive capture limitations", "Visits are user-directed. The app does not submit forms or consent controls, capture form/cookie values, inspect encrypted payloads, or expose full cookie attributes (Secure, HttpOnly, SameSite, expiry). Captured evidence remains on this device.", "observed", "on-device scanner");
         return events;
     }
 
@@ -389,47 +558,6 @@ public class MainActivity extends Activity {
         return "field";
     }
 
-    private JSONObject fetchPolicy(String address, String pageUrl) {
-        JSONObject out = new JSONObject();
-        HttpURLConnection connection = null;
-        try {
-            URL current = new URL(address);
-            URL original = new URL(pageUrl);
-            if (!sameOrigin(original, current) || !isPublicHost(current.getHost())) return out;
-            for (int redirects=0; redirects<4; redirects++) {
-                connection = (HttpURLConnection) current.openConnection();
-                connection.setConnectTimeout(6000); connection.setReadTimeout(8000);
-                connection.setInstanceFollowRedirects(false); connection.setRequestProperty("User-Agent", "PrivacyXRay/1.0 (on-device privacy inspection)");
-                int code = connection.getResponseCode();
-                if (code >= 300 && code < 400) {
-                    String next = connection.getHeaderField("Location"); connection.disconnect(); connection = null;
-                    if (next == null) return out;
-                    current = new URL(current, next); if (!sameOrigin(original, current) || !isPublicHost(current.getHost())) return out; continue;
-                }
-                if (code < 200 || code >= 300) return out;
-                InputStream in = connection.getInputStream();
-                if (in == null) return out;
-                ByteArrayOutputStream bytes = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
-                while ((n=in.read(buf))>0 && bytes.size()<900000) bytes.write(buf,0,Math.min(n,900000-bytes.size()));
-                String html = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
-                String text = html.replaceAll("(?is)<(script|style|noscript)[^>]*>.*?</\\1>", " ").replaceAll("(?s)<[^>]+>", " ").replaceAll("&nbsp;|&#160;", " ").replaceAll("&amp;", "&").replaceAll("&quot;", "\"").replaceAll("&#39;|&apos;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("\\s+", " ").trim();
-                out.put("url", redactQuery(current.toString())); out.put("text", text.substring(0, Math.min(24000, text.length()))); out.put("status", code); return out;
-            }
-        } catch (Exception ignored) { }
-        finally { if (connection != null) connection.disconnect(); }
-        return out;
-    }
-
-    private boolean sameSite(String a, String b) {
-        try { return new URL(a).getHost().equalsIgnoreCase(new URL(b).getHost()); } catch(Exception e) { return false; }
-    }
-
-    private boolean sameOrigin(URL a, URL b) {
-        int portA = a.getPort() == -1 ? a.getDefaultPort() : a.getPort();
-        int portB = b.getPort() == -1 ? b.getDefaultPort() : b.getPort();
-        return a.getUserInfo() == null && b.getUserInfo() == null && a.getProtocol().equalsIgnoreCase(b.getProtocol()) && a.getHost().equalsIgnoreCase(b.getHost()) && portA == portB;
-    }
-
     private String cookieNames(String header) {
         StringBuilder names = new StringBuilder();
         for (String item : header.split(";")) {
@@ -443,10 +571,13 @@ public class MainActivity extends Activity {
         return names.toString();
     }
 
-    private String redactQuery(String address) {
+    private String safeOrigin(String address) {
         try {
             URL url = new URL(address);
-            return url.getProtocol() + "://" + url.getAuthority() + url.getPath();
+            String host = url.getHost();
+            if (host.indexOf(':') >= 0 && !host.startsWith("[")) host = "[" + host + "]";
+            String port = url.getPort() == -1 ? "" : ":" + url.getPort();
+            return url.getProtocol().toLowerCase(Locale.US) + "://" + host + port;
         } catch (Exception e) { return ""; }
     }
 
@@ -472,64 +603,42 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", java.util.Collections.singletonMap("Access-Control-Allow-Origin", "*"), new ByteArrayInputStream("blocked by Dependency Ghost local security checks".getBytes(StandardCharsets.UTF_8)));
     }
 
-    private void deliver(String json) {
-        if (appView == null || resultDelivered) return;
-        resultDelivered = true;
-        String id = activeSessionId;
-        activeSessionId = "";
-        try {
-            if (!id.isEmpty()) {
-                JSONArray events = buildPrivacyEvents(new JSONObject(json));
-                for (int i = 0; i < events.length(); i++) {
-                    JSONObject event = events.getJSONObject(i);
-                    String status = i == events.length() - 1 ? "completed" : "recording";
-                    String script = "if(window.__dgUpdateLocalSession){window.__dgUpdateLocalSession(" + JSONObject.quote(id) + "," + JSONObject.quote(event.toString()) + "," + JSONObject.quote(status) + ");}";
-                    appView.evaluateJavascript(script, null);
-                }
-            } else {
-                appView.evaluateJavascript("if(window.onNativeScan){window.onNativeScan(" + JSONObject.quote(json) + ");}", null);
-            }
-        } catch (Exception e) {
-            sendSessionError(id, "Could not format privacy findings: " + safeMessage(e));
-        }
-        disposeScanView();
-    }
-
-    private void fail(String message) {
-        handler.post(() -> {
-            if (resultDelivered) return;
-            resultDelivered = true;
-            String id = activeSessionId;
-            activeSessionId = "";
-            if (!id.isEmpty()) sendSessionError(id, message);
-            else if (appView != null) appView.evaluateJavascript("if(window.onNativeScanError){window.onNativeScanError(" + JSONObject.quote(message) + ");}", null);
-            disposeScanView();
-        });
-    }
-
-    private void sendSessionError(String id, String message) {
-        try {
-            JSONObject event = new JSONObject();
-            event.put("id", "px_error_" + System.nanoTime()); event.put("type", "api_error");
-            event.put("label", "Privacy inspection did not complete"); event.put("detail", message);
-            event.put("time", timestampUtc()); event.put("evidence", "observed"); event.put("source", "on-device scanner");
-            String script = "if(window.__dgUpdateLocalSession){window.__dgUpdateLocalSession(" + JSONObject.quote(id) + "," + JSONObject.quote(event.toString()) + ",\"failed\");}";
-            if (appView != null) appView.evaluateJavascript(script, null);
-        } catch (Exception ignored) { }
-    }
-
-    private void disposeScanView() {
-        if (scanView == null) return;
-        scanView.stopLoading();
-        if (scanView.getParent() instanceof ViewGroup) ((ViewGroup) scanView.getParent()).removeView(scanView);
-        scanView.destroy();
-        scanView = null;
-    }
     private String timestampUtc() {
         java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
         return format.format(new java.util.Date());
     }
     private String safeMessage(Exception e) { String m=e.getMessage(); return m == null ? e.getClass().getSimpleName() : m; }
-    @Override public void onBackPressed() { if (appView != null && appView.canGoBack()) appView.goBack(); else super.onBackPressed(); }
+    @Override protected void onDestroy() {
+        scanGeneration++;
+        resultDelivered = true;
+        handler.removeCallbacksAndMessages(null);
+        if (browserOverlay != null) {
+            InteractiveBrowserView old = browserOverlay;
+            browserOverlay = null;
+            if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+            old.dispose();
+        }
+        if (appView != null) {
+            appView.stopLoading();
+            appView.removeJavascriptInterface("DependencyGhostApp");
+            appView.removeJavascriptInterface("PrivacyXRay");
+            appView.setWebChromeClient(null);
+            appView.setWebViewClient(null);
+            appView.destroy();
+            appView = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override public void onBackPressed() {
+        if (browserOverlay != null) {
+            WebView browser = browserOverlay.getWebView();
+            if (browser != null && browser.canGoBack()) browser.goBack();
+            else finalizeInteractiveInspection();
+            return;
+        }
+        if (appView != null && appView.canGoBack()) appView.goBack();
+        else super.onBackPressed();
+    }
 }

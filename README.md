@@ -6,6 +6,14 @@ The APK contains compiled DEX files and a minified JavaScript bundle. It does no
 
 ## Build with GitHub Actions
 
-Pushing to `main` or manually running **Build Dependency Ghost Local APK** builds the Gradle debug APK. Download `app-debug.apk` from the successful workflow run's `dependency-ghost-local-debug-apk` artifact. The artifact is retained for 30 days.
+Pushing to `main` or manually running **Build Dependency Ghost Local APK** builds the Gradle debug APK. The current artifact name and download instructions are listed below.
 
 The APK is debug-signed for testing. Android may require uninstalling an existing copy before installing it if that copy was signed with a different key. Uninstalling may clear that app's local data.
+
+## Interactive on-device inspection (v8.4)
+
+Start an inspection from the Android app to open the target in an in-app browser. Use the address bar and Back, Forward, and Reload controls to browse; tap **Report** to return to the inspection. Android Back navigates the website history first and returns to the report when there is no further page history.
+
+The completed local session exposes Timeline, Network, DOM, Console, and Graph views. Capture is kept in the app on this device. Network records contain HTTP method and origin only; page snapshots include bounded DOM structure and form metadata but not form values or full page text; Console capture is limited to warning/error level, source origin, and line number; console message text is not stored. Graph tap/request links are short-lived temporal associations, not proof of causation. The browser does not automatically submit forms, click consent controls, fetch policy pages in the background, or clear shared cookies. Only public HTTP(S) destinations are supported; local/private and reserved network addresses are blocked.
+
+Pushes to `main` build the APK with GitHub Actions. Download `app-debug.apk` from the successful run's `dependency-ghost-api36-v84-debug-apk` artifact. The artifact is retained for 30 days.
