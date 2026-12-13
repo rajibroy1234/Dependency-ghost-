@@ -38,11 +38,11 @@ jobs:
           badging=$("$aapt" dump badging "$apk")
           printf '%s\n' "$badging" | grep -Fx "sdkVersion:'21'"
           printf '%s\n' "$badging" | grep -Fx "targetSdkVersion:'36'"
-          printf '%s\n' "$badging" | grep -F "versionCode='20261215' versionName='8.1'"
+          printf '%s\n' "$badging" | grep -F "versionCode='20261216' versionName='8.2'"
       - name: Upload downloadable APK
         uses: actions/upload-artifact@v4
         with:
-          name: dependency-ghost-api36-debug-apk
+          name: dependency-ghost-api36-v82-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

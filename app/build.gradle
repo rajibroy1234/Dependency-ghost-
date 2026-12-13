@@ -8,8 +8,8 @@ android {
         applicationId 'com.dependencyghost.standalone'
         minSdk 21
         targetSdk 36
-        versionCode 20261215
-        versionName '8.1'
+        versionCode 20261216
+        versionName '8.2'
     }
 }
 
