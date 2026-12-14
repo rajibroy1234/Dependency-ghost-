@@ -272,7 +272,7 @@ public final class InteractiveBrowserView extends LinearLayout {
             Toast.makeText(activity, "Enter a website such as google.com.", Toast.LENGTH_SHORT).show();
             return;
         }
-        String normalized = address.matches("(?i)^https?://.*") ? address : "https://" + address;
+        String normalized = WebsiteAddress.normalize(address);
         try {
             URL url = new URL(normalized);
             if ((!("http".equalsIgnoreCase(url.getProtocol()) || "https".equalsIgnoreCase(url.getProtocol()))) || url.getHost() == null || url.getUserInfo() != null) {

@@ -31,7 +31,6 @@ import androidx.webkit.WebViewAssetLoader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
@@ -226,21 +225,13 @@ public class MainActivity extends Activity {
         printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
     }
 
-    private String normalizeWebsiteAddress(String value) {
-        String candidate = value.trim();
-        if (!candidate.matches("(?i)^https?://.*") && candidate.matches("(?i)^[a-z0-9]+(?:-[a-z0-9]+)*$")) {
-            candidate += ".com";
-        }
-        return candidate.matches("(?i)^https?://.*") ? candidate : "https://" + candidate;
-    }
-
     private void beginScan(String rawUrl) {
         resultDelivered = false;
         browserFinalizing = false;
         try {
             String candidate = rawUrl == null ? "" : rawUrl.trim();
             if (candidate.isEmpty()) throw new Exception("Enter a website name such as Flipkart or google.com.");
-            URL parsed = new URL(normalizeWebsiteAddress(candidate));
+            URL parsed = new URL(WebsiteAddress.normalize(candidate));
             if (!parsed.getProtocol().equalsIgnoreCase("https") && !parsed.getProtocol().equalsIgnoreCase("http")) throw new Exception("Only HTTP and HTTPS websites are supported.");
             if (parsed.getUserInfo() != null) throw new Exception("URLs containing usernames or passwords are not accepted.");
             if (browserOverlay != null) closeBrowserOverlay();
@@ -253,7 +244,7 @@ public class MainActivity extends Activity {
                 handler.post(() -> {
                     if (generation != scanGeneration || resultDelivered || isFinishing() || isDestroyed()) return;
                     if (!publicHost) {
-                        fail("This address resolves to a private or reserved network. Browsing blocked.");
+                        fail("Could not verify this website as a public address. Check your connection and DNS; private or reserved network destinations are blocked.");
                         return;
                     }
                     openInteractiveBrowser(url, host);
@@ -648,21 +639,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean isPublicHost(String host) {
-        if (host == null || host.isEmpty() || host.equalsIgnoreCase("localhost") || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
-        try {
-            for (InetAddress ip : InetAddress.getAllByName(host)) {
-                if (ip.isAnyLocalAddress() || ip.isLoopbackAddress() || ip.isLinkLocalAddress() || ip.isSiteLocalAddress() || ip.isMulticastAddress()) return false;
-                byte[] b=ip.getAddress();
-                if (b.length==4) {
-                    int a=b[0]&255, c=b[1]&255;
-                    if (a==0 || a==10 || a==127 || a>=224 || (a==100&&c>=64&&c<=127) || (a==169&&c==254) || (a==172&&c>=16&&c<=31) || (a==192&&(c==0||c==2||c==88||c==168)) || (a==198&&(c==18||c==19||c==51)) || (a==203&&c==0)) return false;
-                } else if (b.length==16) {
-                    int first=b[0]&255, second=b[1]&255, third=b[2]&255, fourth=b[3]&255;
-                    if ((first&0xe0)!=0x20 || (first==0x20&&second==0x01&&third==0x0d&&fourth==0xb8)) return false;
-                }
-            }
-            return true;
-        } catch(Exception e) { return false; }
+        return WebsiteAddress.isPublicHost(host);
     }
 
     private WebResourceResponse blockedResponse() {

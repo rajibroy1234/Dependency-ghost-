@@ -31,8 +31,8 @@ jobs:
           packages: platform-tools
       - name: Install Android platform
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Run URL-safety tests and build debug APK
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
       - name: Verify Android API levels and app version
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
