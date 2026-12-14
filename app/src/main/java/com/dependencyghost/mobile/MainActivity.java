@@ -33,11 +33,11 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashSet;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -48,13 +48,19 @@ public class MainActivity extends Activity {
     private OnBackInvokedCallback backInvokedCallback;
     private WebViewAssetLoader assetLoader;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Set<String> requestHosts = new LinkedHashSet<>();
-    private final Set<String> requestOrigins = new LinkedHashSet<>();
     private final List<JSONObject> interactionEvents = new ArrayList<>();
-    private String scanHost = "";
+    private final Map<String, JSONObject> networkEventsByAction = new LinkedHashMap<>();
+    private final Map<String, JSONObject> domEventsByAction = new LinkedHashMap<>();
+    private final Map<String, JSONObject> pageSnapshotEvents = new LinkedHashMap<>();
+    private final Map<String, JSONObject> consoleEventsByAction = new LinkedHashMap<>();
+    private final Map<String, String> actionLabels = new LinkedHashMap<>();
     private String initialScanUrl = "";
     private String latestPageUrl = "";
     private String activeSessionId = "";
+    private String pageLoadActionId = "";
+    private String lastUserActionId = "";
+    private long lastUserActionAtMillis = 0;
+    private boolean pageLoadCaptureActive = false;
     private JSONObject latestPageSnapshot = new JSONObject();
     private int loadedPages = 0;
     private boolean browserFinalizing = false;
@@ -247,7 +253,7 @@ public class MainActivity extends Activity {
                         fail("Could not verify this website as a public address. Check your connection and DNS; private or reserved network destinations are blocked.");
                         return;
                     }
-                    openInteractiveBrowser(url, host);
+                    openInteractiveBrowser(url);
                 });
             }, "DependencyGhostHostCheck").start();
         } catch (Exception e) {
@@ -255,17 +261,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openInteractiveBrowser(String url, String host) {
+    private void openInteractiveBrowser(String url) {
         initialScanUrl = url;
         latestPageUrl = safeOrigin(url);
-        scanHost = host.toLowerCase(Locale.US);
         loadedPages = 0;
         latestPageSnapshot = new JSONObject();
         interactionEvents.clear();
-        synchronized (requestHosts) { requestHosts.clear(); }
-        synchronized (requestOrigins) { requestOrigins.clear(); }
+        networkEventsByAction.clear();
+        domEventsByAction.clear();
+        pageSnapshotEvents.clear();
+        consoleEventsByAction.clear();
+        actionLabels.clear();
+        lastUserActionId = "";
+        lastUserActionAtMillis = 0;
+        pageLoadCaptureActive = false;
+        pageLoadActionId = "";
         appView.setVisibility(View.INVISIBLE);
-        recordInteractiveEvent("user_action", "Interactive inspection started", "The in-app browser is ready. Browse and interact with the website, then tap Report to review captured Timeline, Network, DOM, Console and Graph evidence. Form values and cookie values are not recorded.", "observed", "Android WebView", latestPageUrl);
 
         browserOverlay = new InteractiveBrowserView(this, initialScanUrl, new InteractiveBrowserView.Listener() {
             @Override public boolean isPublicHost(String requestedHost) {
@@ -275,20 +286,15 @@ public class MainActivity extends Activity {
                 handler.post(() -> {
                     if (resultDelivered || browserFinalizing) return;
                     String requestMethod = method == null ? "GET" : method.toUpperCase(Locale.US);
-                    String requestHost = "";
-                    try { requestHost = new URL(origin).getHost().toLowerCase(Locale.US); } catch (Exception ignored) { }
-                    boolean fresh;
-                    synchronized (requestOrigins) { fresh = requestOrigins.size() < 350 && requestOrigins.add(requestMethod + "\t" + origin); }
-                    if (!requestHost.isEmpty()) synchronized (requestHosts) { if (requestHosts.size() < 300) requestHosts.add(requestHost); }
-                    if (!fresh || interactionEvents.size() >= 350) return;
+                    String pageActionAtRequest = pageLoadCaptureActive ? pageLoadActionId : "";
                     String requestId = "req-" + System.nanoTime();
                     WebView current = browserOverlay == null ? null : browserOverlay.getWebView();
-                    Runnable saveWithoutAction = () -> saveNetworkEvent(requestId, requestMethod, origin, "");
-                    if (current == null) { saveWithoutAction.run(); return; }
+                    if (current == null) return;
                     current.evaluateJavascript("Date.now()-(window.__dgCurrentActionAt||0)<10000?(window.__dgCurrentActionId||''):''", value -> {
                         String actionId = value == null ? "" : value;
                         if (actionId.length() >= 2 && actionId.startsWith("\"") && actionId.endsWith("\"")) actionId = actionId.substring(1, actionId.length() - 1);
-                        saveNetworkEvent(requestId, requestMethod, origin, actionId);
+                        if (!actionId.matches("tap-[0-9]+-[0-9]+")) actionId = pageActionAtRequest;
+                        if (!actionId.isEmpty()) saveNetworkEvent(requestId, requestMethod, origin, actionId);
                     });
                 });
             }
@@ -296,33 +302,75 @@ public class MainActivity extends Activity {
                 if (resultDelivered) return;
                 loadedPages++;
                 latestPageUrl = safeOrigin(visitedUrl);
-                recordInteractiveEvent("navigation", "Page navigation started", "Visited page " + Math.min(loadedPages, 999) + ". Only the website origin is recorded.", "observed", "Android WebView navigation", latestPageUrl);
+                pageLoadActionId = "page-" + loadedPages;
+                pageLoadCaptureActive = true;
+                String navigationLabel = loadedPages == 1 ? "You opened " + latestPageUrl : "Page navigation: " + latestPageUrl;
+                String navigationDetail = "CSE concept — DNS, URL routing and HTTP request/response: the browser resolves the host and requests this page; HTTPS also uses TLS to protect the connection. Only the origin is recorded. This page load followed your browsing session; a redirect may have been initiated automatically by the site.";
+                JSONObject navigation = recordInteractiveEvent(loadedPages == 1 ? "user_action" : "navigation", navigationLabel, navigationDetail, "observed", "Android WebView navigation", latestPageUrl);
+                if (navigation != null) {
+                    try { navigation.put("action_id", pageLoadActionId); } catch (Exception ignored) { }
+                    actionLabels.put(pageLoadActionId, navigationLabel);
+                }
             }
             @Override public void onPageSnapshot(JSONObject page) {
                 recordPageSnapshot(page);
+                pageLoadCaptureActive = false;
             }
             @Override public void onUserAction(String actionId, String target) {
                 if (actionId == null || actionId.isEmpty()) return;
-                int before = interactionEvents.size();
-                recordInteractiveEvent("user_action", "User clicked an interactive element", "A click on a " + (target == null ? "element" : target) + " was observed. Element text, entered data and form values are not captured.", "observed", "Android WebView click monitor", latestPageUrl);
-                if (interactionEvents.size() > before) {
-                    try { interactionEvents.get(interactionEvents.size() - 1).put("action_id", actionId); } catch (Exception ignored) { }
+                lastUserActionId = actionId;
+                lastUserActionAtMillis = System.currentTimeMillis();
+                String description = target == null || target.trim().isEmpty() ? "interactive element" : target.trim();
+                String lowerDescription = description.toLowerCase(Locale.US);
+                String label = lowerDescription.startsWith("form submission") ? "You submitted a form"
+                        : lowerDescription.startsWith("changed ") ? "You " + description
+                        : "You clicked " + description;
+                String detail = "CSE concept — event-driven programming and DOM event handling: the browser dispatched this user action and the site's JavaScript may respond by changing page state or sending a request. The action target is a bounded accessible label/element description; typed text and form values are never recorded. Observation alone does not reveal the site's exact source code.";
+                JSONObject action = recordInteractiveEvent("user_action", label, detail, "observed", "Android WebView click monitor", latestPageUrl);
+                if (action != null) {
+                    try { action.put("action_id", actionId); } catch (Exception ignored) { }
+                    actionLabels.put(actionId, label);
                 }
             }
             @Override public void onDomMutations(int count, String types, String actionId) {
-                int before = interactionEvents.size();
-                recordInteractiveEvent("dom_mutation", "DOM changed while browsing", Math.min(count, 10000) + " DOM changes observed (" + types + "). Page text and form values were not captured.", "observed", "Android WebView DOM monitor", latestPageUrl);
-                if (actionId != null && !actionId.isEmpty() && interactionEvents.size() > before) {
-                    try { interactionEvents.get(interactionEvents.size() - 1).put("action_id", actionId); } catch (Exception ignored) { }
+                if (actionId == null || actionId.isEmpty() || count <= 0) return;
+                JSONObject existing = domEventsByAction.get(actionId);
+                int total = Math.min(10000, count + (existing == null ? 0 : existing.optInt("mutation_count", 0)));
+                String detail = "CSE concept — DOM tree and event-driven rendering: after “" + actionLabel(actionId, "the action") + "”, the browser observed " + total + " relevant DOM mutation record(s) (" + (types == null ? "tree update" : types) + "). The text and field values were not captured. This is temporal evidence, not proof that the action caused every change.";
+                if (existing == null) {
+                    existing = recordInteractiveEvent("dom_mutation", "Page interface changed after your action", detail, "observed", "Android WebView DOM monitor", latestPageUrl);
+                    if (existing != null) {
+                        try { existing.put("action_id", actionId); existing.put("mutation_count", total); } catch (Exception ignored) { }
+                        domEventsByAction.put(actionId, existing);
+                    }
+                } else {
+                    try { existing.put("mutation_count", total); existing.put("detail", detail); } catch (Exception ignored) { }
                 }
             }
             @Override public void onConsoleMessage(String level, String source, int line) {
+                String actionId = System.currentTimeMillis() - lastUserActionAtMillis <= 10000 ? lastUserActionId : pageLoadCaptureActive ? pageLoadActionId : "";
+                if (actionId.isEmpty()) return;
                 String safeSource = safeOrigin(source == null ? "" : source);
-                String detail = "Console message text was omitted because it can contain secrets or personal data. Source origin: " + (safeSource.isEmpty() ? "unavailable" : safeSource) + "; line: " + Math.max(0, line) + ".";
-                recordInteractiveEvent("console", "Website console " + (level == null ? "warning" : level.toLowerCase(Locale.US)), detail, "observed", safeSource.isEmpty() ? "Website console" : safeSource, latestPageUrl);
+                String key = actionId + "\t" + (level == null ? "warning" : level);
+                JSONObject existing = consoleEventsByAction.get(key);
+                if (existing != null) {
+                    try {
+                        int count = existing.optInt("console_count", 1) + 1;
+                        existing.put("console_count", count);
+                        existing.put("label", "Browser " + (level == null ? "warning" : level.toLowerCase(Locale.US)) + " after your action (" + count + " messages)");
+                    } catch (Exception ignored) { }
+                    return;
+                }
+                String detail = "CSE concept — runtime diagnostics: the browser emitted a " + (level == null ? "warning" : level.toLowerCase(Locale.US)) + " while processing “" + actionLabel(actionId, "the page action") + "”. Console text is omitted to avoid capturing secrets; only the source origin and line are retained. Temporal association is not proof of causation.";
+                JSONObject console = recordInteractiveEvent("console", "Browser " + (level == null ? "warning" : level.toLowerCase(Locale.US)) + " after your action", detail + " Source: " + (safeSource.isEmpty() ? "unavailable" : safeSource) + "; line " + Math.max(0, line) + ".", "observed", safeSource.isEmpty() ? "Website console" : safeSource, latestPageUrl);
+                if (console != null) {
+                    try { console.put("action_id", actionId); console.put("console_count", 1); } catch (Exception ignored) { }
+                    consoleEventsByAction.put(key, console);
+                }
             }
             @Override public void onPageError(String visitedUrl, String message) {
-                recordInteractiveEvent("api_error", "Website navigation or HTTP error", message == null ? "Page load error." : message, "observed", "Android WebView", safeOrigin(visitedUrl));
+                JSONObject error = recordInteractiveEvent("api_error", "Page load error after navigation", "CSE concept — client/server error handling: the browser reported " + (message == null ? "a page load error." : message) + " This indicates a failed load, not necessarily a defect in the website's application logic.", "observed", "Android WebView", safeOrigin(visitedUrl));
+                if (error != null && !pageLoadActionId.isEmpty()) try { error.put("action_id", pageLoadActionId); } catch (Exception ignored) { }
             }
             @Override public void onReturnToReport() {
                 finalizeInteractiveInspection();
@@ -332,19 +380,31 @@ public class MainActivity extends Activity {
     }
 
     private void saveNetworkEvent(String requestId, String method, String origin, String actionId) {
-        if (resultDelivered || browserFinalizing || interactionEvents.size() >= 350) return;
+        if (resultDelivered || browserFinalizing || actionId == null || actionId.isEmpty()) return;
         try {
-            JSONObject event = new JSONObject();
-            event.put("id", "px_web_" + requestId);
-            event.put("request_id", requestId);
-            event.put("type", "network_request");
-            event.put("label", method + " " + origin + " (origin only)");
-            event.put("detail", "Request observed by the Android WebView. URL path and query, headers, payload, response body and transfer purpose are not captured. Any nearby tap association is temporal evidence, not proof of causation.");
-            event.put("time", timestampUtc()); event.put("evidence", "observed");
-            event.put("source", "Android WebView — initiator unavailable");
-            event.put("method", method); event.put("url", origin);
-            if (actionId != null && actionId.matches("tap-[0-9]+-[0-9]+")) event.put("action_id", actionId);
-            interactionEvents.add(event);
+            String key = actionId + "\t" + method + "\t" + origin;
+            JSONObject event = networkEventsByAction.get(key);
+            if (event != null) {
+                int count = event.optInt("request_count", 1) + 1;
+                event.put("request_count", count);
+                event.put("label", method + " request → " + origin + " (" + count + " observed)");
+                return;
+            }
+            int perActionCount = 0;
+            for (String existingKey : networkEventsByAction.keySet()) if (existingKey.startsWith(actionId + "\t")) perActionCount++;
+            if (perActionCount >= 12 || interactionEvents.size() >= 350) return;
+
+            String action = actionLabel(actionId, "the page navigation");
+            String detail = "CSE concept — client/server architecture and HTTP: after “" + action + "”, the WebView observed a " + method + " request to this origin. "
+                    + "This is a time-based association, not proof of causation. Path, query, headers, payload, response body and response status are not captured.";
+            event = recordInteractiveEvent("network_request", method + " request → " + origin, detail, "observed", "Android WebView — origin only", origin);
+            if (event != null) {
+                event.put("request_id", requestId);
+                event.put("request_count", 1);
+                event.put("method", method);
+                event.put("action_id", actionId);
+                networkEventsByAction.put(key, event);
+            }
         } catch (Exception ignored) { }
     }
 
@@ -360,7 +420,7 @@ public class MainActivity extends Activity {
             JSONArray links = page.optJSONArray("links");
             JSONArray buttons = page.optJSONArray("buttons");
             JSONArray tagCounts = page.optJSONArray("tagCounts");
-            StringBuilder detail = new StringBuilder("URL: ").append(latestPageUrl)
+            StringBuilder detail = new StringBuilder("CSE concept — DOM tree and client-side rendering: the browser represents this page as nested elements and controls. This snapshot summarizes structure, not full source code.\nURL: ").append(latestPageUrl)
                     .append("\nTitle: ").append(page.optString("title", "(untitled page)"))
                     .append("\nDOM structure: ").append(page.optInt("domElements", 0)).append(" elements; common tags: ").append(tagCounts == null ? "not available" : join(tagCounts, ", "))
                     .append("; ").append(links == null ? 0 : links.length()).append(" policy/legal links, ")
@@ -377,12 +437,22 @@ public class MainActivity extends Activity {
                 }
             }
             detail.append("\nFull page text, input values and cookie values are excluded; JavaScript-readable cookie names only are retained.");
-            recordInteractiveEvent("page_snapshot", "Page DOM snapshot: " + page.optString("title", "(untitled page)"), detail.toString(), "observed", "Android WebView DOM snapshot", latestPageUrl);
+            String key = latestPageUrl;
+            JSONObject existing = pageSnapshotEvents.get(key);
+            if (existing == null) {
+                existing = recordInteractiveEvent("page_snapshot", "DOM structure: " + page.optString("title", "(untitled page)"), detail.toString(), "observed", "Android WebView DOM snapshot", latestPageUrl);
+                if (existing != null) {
+                    if (!pageLoadActionId.isEmpty()) existing.put("action_id", pageLoadActionId);
+                    pageSnapshotEvents.put(key, existing);
+                }
+            } else {
+                existing.put("detail", detail.toString());
+            }
         } catch (Exception ignored) { }
     }
 
-    private void recordInteractiveEvent(String type, String label, String detail, String evidence, String source, String url) {
-        if (resultDelivered || interactionEvents.size() >= 500) return;
+    private JSONObject recordInteractiveEvent(String type, String label, String detail, String evidence, String source, String url) {
+        if (resultDelivered || interactionEvents.size() >= 500) return null;
         try {
             JSONObject event = new JSONObject();
             event.put("id", "px_interaction_" + System.nanoTime() + "_" + interactionEvents.size());
@@ -394,7 +464,13 @@ public class MainActivity extends Activity {
             event.put("source", source == null ? "Android WebView" : source.substring(0, Math.min(source.length(), 240)));
             if (url != null && !url.isEmpty()) event.put("url", safeOrigin(url));
             interactionEvents.add(event);
-        } catch (Exception ignored) { }
+            return event;
+        } catch (Exception ignored) { return null; }
+    }
+
+    private String actionLabel(String actionId, String fallback) {
+        String label = actionLabels.get(actionId);
+        return label == null || label.isEmpty() ? fallback : label;
     }
 
     private void finalizeInteractiveInspection() {
@@ -425,23 +501,14 @@ public class MainActivity extends Activity {
         String id = activeSessionId;
         activeSessionId = "";
         try {
-            JSONArray hosts = new JSONArray();
-            JSONArray origins = new JSONArray();
-            synchronized (requestHosts) { for (String host : requestHosts) hosts.put(host); }
-            synchronized (requestOrigins) { for (String origin : requestOrigins) origins.put(origin); }
             JSONObject scan = new JSONObject();
             JSONObject page = latestPageSnapshot == null ? new JSONObject() : new JSONObject(latestPageSnapshot.toString());
             if (page.optString("url", "").isEmpty()) page.put("url", latestPageUrl);
             scan.put("page", page);
-            scan.put("policy", new JSONObject());
             scan.put("scanUrl", initialScanUrl.isEmpty() ? latestPageUrl : safeOrigin(initialScanUrl));
-            scan.put("requestHosts", hosts);
-            scan.put("requestOrigins", new JSONArray());
-            scan.put("cookieHeader", page.optString("cookies", ""));
-            JSONArray summary = buildPrivacyEvents(scan);
             JSONArray events = new JSONArray();
             for (JSONObject event : interactionEvents) events.put(event);
-            for (int i = 0; i < summary.length(); i++) events.put(summary.getJSONObject(i));
+            scan.put("events", events);
             if (!id.isEmpty()) {
                 for (int i = 0; i < events.length(); i++) {
                     JSONObject event = events.getJSONObject(i);
@@ -472,10 +539,16 @@ public class MainActivity extends Activity {
         latestPageSnapshot = new JSONObject();
         initialScanUrl = "";
         latestPageUrl = "";
-        scanHost = "";
+        pageLoadActionId = "";
+        pageLoadCaptureActive = false;
+        lastUserActionId = "";
+        lastUserActionAtMillis = 0;
         interactionEvents.clear();
-        synchronized (requestHosts) { requestHosts.clear(); }
-        synchronized (requestOrigins) { requestOrigins.clear(); }
+        networkEventsByAction.clear();
+        domEventsByAction.clear();
+        pageSnapshotEvents.clear();
+        consoleEventsByAction.clear();
+        actionLabels.clear();
     }
 
     private void fail(String message) {
