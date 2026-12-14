@@ -64,7 +64,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-37 build-tools;37.0.0
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+      - name: Add API 37 platform alias for Gradle
+        run: ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
       - name: Build React assets and sync Capacitor Android
         working-directory: frontend
         run: npm ci && npm run build && npm run cap:sync
