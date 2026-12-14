@@ -225,13 +225,21 @@ public class MainActivity extends Activity {
         printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
     }
 
+    private String normalizeWebsiteAddress(String value) {
+        String candidate = value.trim();
+        if (!candidate.matches("(?i)^https?://.*") && candidate.matches("(?i)^[a-z0-9]+(?:-[a-z0-9]+)*$")) {
+            candidate += ".com";
+        }
+        return candidate.matches("(?i)^https?://.*") ? candidate : "https://" + candidate;
+    }
+
     private void beginScan(String rawUrl) {
         resultDelivered = false;
         browserFinalizing = false;
         try {
             String candidate = rawUrl == null ? "" : rawUrl.trim();
-            if (candidate.isEmpty()) throw new Exception("Enter a website such as google.com.");
-            URL parsed = new URL(candidate.matches("(?i)^https?://.*") ? candidate : "https://" + candidate);
+            if (candidate.isEmpty()) throw new Exception("Enter a website name such as Flipkart or google.com.");
+            URL parsed = new URL(normalizeWebsiteAddress(candidate));
             if (!parsed.getProtocol().equalsIgnoreCase("https") && !parsed.getProtocol().equalsIgnoreCase("http")) throw new Exception("Only HTTP and HTTPS websites are supported.");
             if (parsed.getUserInfo() != null) throw new Exception("URLs containing usernames or passwords are not accepted.");
             if (browserOverlay != null) closeBrowserOverlay();
