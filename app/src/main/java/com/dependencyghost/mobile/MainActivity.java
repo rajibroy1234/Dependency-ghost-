@@ -19,6 +19,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -44,6 +46,7 @@ public class MainActivity extends Activity {
     private WebView appView;
     private FrameLayout rootView;
     private InteractiveBrowserView browserOverlay;
+    private OnBackInvokedCallback backInvokedCallback;
     private WebViewAssetLoader assetLoader;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<String> requestHosts = new LinkedHashSet<>();
@@ -93,9 +96,63 @@ public class MainActivity extends Activity {
                 return local != null ? local : blockedResponse();
             }
         });
-        rootView.addView(appView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams appParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        appParams.topMargin = dp(48);
+        rootView.addView(appView, appParams);
+        rootView.addView(createAppBackBar(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP));
         setContentView(rootView);
         appView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            backInvokedCallback = () -> {
+                if (!navigateBackInApp()) finish();
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backInvokedCallback);
+        }
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private View createAppBackBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), 0, dp(8), 0);
+        bar.setBackgroundColor(Color.rgb(24, 25, 31));
+
+        TextView backButton = new TextView(this);
+        backButton.setText("‹  Back");
+        backButton.setContentDescription("Go back to the previous screen");
+        backButton.setTextColor(Color.WHITE);
+        backButton.setTextSize(16);
+        backButton.setGravity(Gravity.CENTER);
+        backButton.setPadding(dp(12), 0, dp(12), 0);
+        backButton.setMinWidth(dp(88));
+        backButton.setBackgroundColor(Color.rgb(43, 45, 53));
+        backButton.setClickable(true);
+        backButton.setFocusable(true);
+        backButton.setOnClickListener(view -> {
+            if (!navigateBackInApp()) {
+                Toast.makeText(this, "You are already on the first screen.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        bar.addView(backButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return bar;
+    }
+
+    private boolean navigateBackInApp() {
+        if (browserOverlay != null) {
+            WebView browser = browserOverlay.getWebView();
+            if (browser != null && browser.canGoBack()) browser.goBack();
+            else finalizeInteractiveInspection();
+            return true;
+        }
+        if (appView != null && appView.canGoBack()) {
+            appView.goBack();
+            return true;
+        }
+        return false;
     }
 
     private class AppBridge {
@@ -613,6 +670,10 @@ public class MainActivity extends Activity {
         scanGeneration++;
         resultDelivered = true;
         handler.removeCallbacksAndMessages(null);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && backInvokedCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
+            backInvokedCallback = null;
+        }
         if (browserOverlay != null) {
             InteractiveBrowserView old = browserOverlay;
             browserOverlay = null;
@@ -632,13 +693,6 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (browserOverlay != null) {
-            WebView browser = browserOverlay.getWebView();
-            if (browser != null && browser.canGoBack()) browser.goBack();
-            else finalizeInteractiveInspection();
-            return;
-        }
-        if (appView != null && appView.canGoBack()) appView.goBack();
-        else super.onBackPressed();
+        if (!navigateBackInApp()) super.onBackPressed();
     }
 }
