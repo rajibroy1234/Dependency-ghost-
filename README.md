@@ -1,19 +1,66 @@
-# Dependency Ghost Local for Android
+# Dependency Ghost — Audio/Visual Studio
 
-This repository contains the Android Gradle project recovered from its preserved pre-cleanup source commit. The supplied APK's packaged web UI is included in the Android assets directory, with a persistent in-app Back control and website-name normalization. The minified form includes an embedded fallback normalizer, and the WebView avoids stale cached UI assets.
+Dependency Ghost is a React, TypeScript, Vite, Three.js, Web Audio, TensorFlow.js Lite, FFmpeg.wasm, Capacitor, and FastAPI project. Its Linear-inspired dark studio provides three local modes: seeded procedural music, synthesized nature/Foley soundscapes, and live microphone classification with YAMNet. Sound drives a WebGL scene, and the data-driven sound catalog contains 100 objects with five tailored actions each (500 object/action combinations), category and text search, random selection, and optional prompt matching.
 
-The APK contains compiled DEX files and a minified JavaScript bundle. It does not contain the original unminified frontend source or the private signing key. The restored Java and Gradle files are source; the extracted JavaScript remains a compiled bundle. A new build can reproduce the app with the supplied APK's packaged web assets, but it cannot reproduce the original APK byte-for-byte or its signature.
+The phone-local email/password profile gate is retained. The profile and salted password hash remain in that app/browser's local storage; this is not a hosted account. Audio generation, microphone inference, visual rendering, and MP4 encoding run in the client. Export uses bundled FFmpeg.wasm and does not upload the recording. Microphone inference uses the locally bundled YAMNet TFLite model and class map after the web app has loaded.
 
-## Build with GitHub Actions
+## Project layout
 
-Pushing to `main` or manually running **Build Dependency Ghost Local APK** builds the Gradle debug APK. The current artifact name and download instructions are listed below.
+- `frontend/` — React/Vite studio, local model/runtime assets, and Capacitor Android project.
+- `backend/` — FastAPI health/session API, SQLAlchemy persistence, and tests.
+- `render.yaml` — Render Blueprint for a free API service, static site, and PostgreSQL resource.
+- `.github/workflows/android-apk.yml` — frontend/backend checks and downloadable Android debug APK.
+- `app/` and `agent/` — earlier inspection-app source retained in the repository; the new studio does not require the old Browser Agent.
 
-The APK is debug-signed for testing. Android may require uninstalling an existing copy before installing it if that copy was signed with a different key. Uninstalling may clear that app's local data.
+## Web and backend development
 
-## Interactive on-device inspection (v8.7)
+Use Node.js 24 or later. From the repository root:
 
-The inspection field accepts a website name such as `Flipkart`, `Amazon`, `Google`, or `Microsoft`; a bare name is resolved to its `.com` address. Full domains such as `flipkart.in` and complete HTTP(S) URLs are also accepted. The main app screen includes a persistent **Back** control, and Android system Back moves through the app's previous screens and WebView history when available. Start an inspection from the Android app to open the target in an in-app browser. Use the address bar and Back, Forward, and Reload controls to browse; tap **Report** to return to the inspection. Android Back navigates the website history first and returns to the report when there is no further page history.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-The completed local session exposes Timeline, Network, DOM, Console, and Graph views. Capture is kept in the app on this device. Network records contain HTTP method and origin only; page snapshots include bounded DOM structure and form metadata but not form values or full page text; Console capture is limited to warning/error level, source origin, and line number; console message text is not stored. Graph tap/request links are short-lived temporal associations, not proof of causation. The browser does not automatically submit forms, click consent controls, fetch policy pages in the background, or clear shared cookies. Only public HTTP(S) destinations are supported; local/private and reserved network addresses are blocked.
+For a production build:
 
-Pushes to `main` build the APK with GitHub Actions. Download `app-debug.apk` from the successful run's `dependency-ghost-api36-v87-debug-apk` artifact. The artifact is retained for 30 days.
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+To run the API locally in another terminal:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app:app --reload --host 0.0.0.0 --port 8000
+```
+
+The audio/visual studio works without the API. API health and session routes remain available for existing integrations; `VITE_API_URL` is set at build time by Render.
+
+## Android APK
+
+The Capacitor project is initialized under `frontend/android/`:
+
+```bash
+cd frontend
+npm ci
+npm run build
+npm run cap:sync
+cd android
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The debug APK is written to `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. The package is `com.dependencyghost.app`, version 8.8 / versionCode 20261222, supports Android API 26+, and declares microphone permission. Debug APKs are test builds, not Play Store release packages.
+
+GitHub Actions runs the web build and backend tests, builds the Android debug APK, and uploads the web dist and APK as artifacts retained for 30 days. Push to `main` or run **Build Dependency Ghost Web and Android APK** manually in GitHub Actions. A newer APK can update an installed app only when it has the same package ID and signing key; if a debug install is signed differently, Android requires uninstalling the old app first.
+
+## Free Render deployment
+
+`render.yaml` provisions a free FastAPI web service, free static site, and free Render Postgres database. The API database connection is wired using the Blueprint's generated database connection string; Render generates the agent/workspace tokens. Apply the Blueprint from the Render Dashboard after linking this GitHub repository. See [DEPLOYMENT.md](DEPLOYMENT.md) for checks and limitations.
+
+Render's free API service sleeps after 15 minutes without inbound traffic and may take about a minute to wake. The free Postgres database is limited to 1 GB and expires after 30 days; after expiry there is a 14-day grace period to upgrade before Render deletes it. It has no backups. This is suitable only for a temporary demo, not durable production data. Static sites are free but count toward included bandwidth and build minutes.

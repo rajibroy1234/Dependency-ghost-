@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: dependency-ghost-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dependency-ghost-db
+          property: connectionString
+      - key: AGENT_TOKEN
+        generateValue: true
+      - key: WORKSPACE_TOKEN
+        generateValue: true
+  - type: web
+    name: dependency-ghost-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://dependency-ghost-api.onrender.com
+
+databases:
+  - name: dependency-ghost-db
+    databaseName: dependencyghost
+    user: dependencyghost
+    plan: free
