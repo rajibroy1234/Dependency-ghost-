@@ -42,6 +42,7 @@ app.include_router(projects_router, prefix="/api")
 app.include_router(pipeline_router, prefix="/api")
 
 
+@app.get("/health", tags=["system"])
 @app.get("/api/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "ghost-canvas-api"}
