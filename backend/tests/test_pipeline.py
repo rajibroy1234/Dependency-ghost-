@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from app.pipeline import Camera, Hull, Mesh, PipelineError, carve_visual_hull, detect_board_pose, export_mesh_glb, extract_silhouette, extract_surface, project_vertex_colors
+from app.pipeline import Camera, Hull, Mesh, PipelineError, bake_texture_atlas, carve_visual_hull, detect_board_pose, export_mesh_glb, extract_silhouette, extract_surface, project_vertex_colors
 
 
 def camera(w=32, h=24, t=(0., 0., 4.)):
@@ -94,3 +94,20 @@ def test_color_projection_samples_front_facing_camera_pixels():
     image[:]=[0,0,255]
     colors=project_vertex_colors(mesh,[cam],[image])
     assert colors.tolist()==[[255,0,0],[255,0,0]]
+
+
+def test_uv_atlas_bakes_photo_pixels_and_exports_textured_glb(tmp_path):
+    trimesh=pytest.importorskip("trimesh")
+    cam=camera()
+    vertices=np.array([[-.2,-.2,0.],[.2,-.2,0.],[0.,.2,0.]])
+    faces=np.array([[0,1,2]])
+    mesh=Mesh(vertices,faces,np.tile([0.,0.,-1.],(3,1)))
+    image=np.zeros((cam.height,cam.width,3),dtype=np.uint8); image[:]=[0,0,255]
+    mesh.uv,mesh.texture=bake_texture_atlas(mesh,[cam],[image],tile_size=16)
+    assert mesh.uv.shape==(3,2)
+    assert mesh.texture.shape==(16,16,3)
+    assert np.any(np.all(mesh.texture==[255,0,0],axis=2))
+    path=export_mesh_glb(mesh,tmp_path/"textured.glb")
+    loaded=trimesh.load(path,force="mesh",process=False)
+    assert loaded.visual.kind=="texture"
+    assert loaded.visual.material.baseColorTexture is not None

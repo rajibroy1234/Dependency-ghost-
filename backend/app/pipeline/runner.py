@@ -17,12 +17,12 @@ from app.db.database import SessionLocal
 from app.db.models import Job, Photo, Project
 from app.pipeline.reconstruction import (
     PipelineError,
+    bake_texture_atlas,
     carve_visual_hull,
     detect_board_pose,
     export_mesh_glb,
     extract_silhouette,
     extract_surface,
-    project_vertex_colors,
 )
 from app.routes.projects import STORAGE_DIR
 
@@ -102,7 +102,7 @@ def run_reconstruction_job(job_id: str) -> None:
             raise PipelineError("The silhouettes have no consistent visual hull. Verify the marker board is visible in every image and the views overlap.")
         _update(job_id, progress=60)
         mesh = extract_surface(hull, smoothing_iterations=2)
-        mesh.colors = project_vertex_colors(mesh, cameras, images)
+        mesh.uv, mesh.texture = bake_texture_atlas(mesh, cameras, images)
         _update(job_id, progress=82)
 
         output_dir = STORAGE_DIR / "projects" / project_id

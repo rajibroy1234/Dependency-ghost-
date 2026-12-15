@@ -225,6 +225,8 @@ class Mesh:
     faces: np.ndarray
     normals: np.ndarray
     colors: Optional[np.ndarray]=None
+    uv: Optional[np.ndarray]=None
+    texture: Optional[np.ndarray]=None
 
 
 def extract_surface(hull: Hull, *, smoothing_iterations: int=0) -> Mesh:
@@ -278,16 +280,81 @@ def project_vertex_colors(mesh: Mesh, cameras: Sequence[Camera], images: Sequenc
     return colors
 
 
+def bake_texture_atlas(mesh: Mesh, cameras: Sequence[Camera], images: Sequence[np.ndarray], *, tile_size: int=16, max_texture_size: int=4096) -> tuple[np.ndarray,np.ndarray]:
+    """Bake source-photo colors into a bounded per-triangle UV atlas.
+
+    Each triangle receives a dedicated UV tile. Its texels are projected into the
+    best front-facing input view. This simple atlas avoids a heavyweight unwrap
+    dependency, at the cost of seams and a modest effective texture resolution.
+    """
+    if len(cameras)!=len(images) or not cameras: raise PipelineError("Provide paired camera/image views")
+    if tile_size<8 or max_texture_size<tile_size: raise PipelineError("tile_size must be >=8 and fit within max_texture_size")
+    vertices=np.asarray(mesh.vertices,float); faces=np.asarray(mesh.faces,int); normals=np.asarray(mesh.normals,float)
+    if vertices.ndim!=2 or vertices.shape[1]!=3 or faces.ndim!=2 or faces.shape[1]!=3 or faces.size==0 or faces.min()<0 or faces.max()>=len(vertices): raise PipelineError("Mesh must contain valid triangular faces")
+    if normals.shape!=vertices.shape or not np.isfinite(vertices).all() or not np.isfinite(normals).all(): raise PipelineError("Mesh vertices/normals must be finite (N,3) arrays")
+    for camera,image in zip(cameras,images):
+        if np.asarray(image).shape[:2]!=(camera.height,camera.width) or np.asarray(image).ndim!=3 or np.asarray(image).shape[2]<3: raise PipelineError("Color image dimensions/channels must match camera")
+    count=len(faces); grid=math.ceil(math.sqrt(count)); size=grid*tile_size
+    if size>max_texture_size: raise PipelineError(f"Texture atlas would be {size}px; reduce mesh faces or raise the {max_texture_size}px limit")
+    atlas=np.zeros((size,size,3),dtype=np.uint8); uv=np.zeros((count*3,2),dtype=np.float32)
+    pad=1; extent=tile_size-1-2*pad
+    tri_pixels=np.array([[pad,pad],[tile_size-pad-1,pad],[tile_size/2,pad+extent]],dtype=float)
+    a,b,c=tri_pixels; denom=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+    ys,xs=np.mgrid[pad:tile_size-pad,pad:tile_size-pad]; px=xs.ravel().astype(float); py=ys.ravel().astype(float)
+    w0=((b[1]-c[1])*(px-c[0])+(c[0]-b[0])*(py-c[1]))/denom
+    w1=((c[1]-a[1])*(px-c[0])+(a[0]-c[0])*(py-c[1]))/denom
+    w2=1-w0-w1; inside=(w0>=-1e-6)&(w1>=-1e-6)&(w2>=-1e-6)
+    bary=np.column_stack((w0[inside],w1[inside],w2[inside]))
+    for face_index,face in enumerate(faces):
+        tri=vertices[face]; center=tri.mean(axis=0); normal=normals[face].mean(axis=0); normal/=max(np.linalg.norm(normal),1e-12)
+        selected=None; best=-np.inf; center_pixel=None
+        for camera,image in zip(cameras,images):
+            center_cam=camera.R@center+camera.t
+            if center_cam[2]<=1e-8: continue
+            projected=camera.K@center_cam; x=int(np.rint(projected[0]/projected[2])); y=int(np.rint(projected[1]/projected[2]))
+            if not (0<=x<camera.width and 0<=y<camera.height): continue
+            camera_center=-(camera.R.T@camera.t); toward=camera_center-center; toward/=max(np.linalg.norm(toward),1e-12)
+            facing=float(np.dot(normal,toward))
+            if facing>best:
+                best=facing; selected=(camera,image); center_pixel=(x,y)
+        if selected is None or best<=0: raise PipelineError(f"No front-facing source view covers face {face_index}")
+        camera,image=selected; world=bary@tri; cam_pts=camera.R@world.T+camera.t[:,None]; depth=cam_pts[2]
+        projected=camera.K@cam_pts; sx=np.rint(projected[0]/np.where(depth>1e-8,depth,1)).astype(int); sy=np.rint(projected[1]/np.where(depth>1e-8,depth,1)).astype(int)
+        valid=(depth>1e-8)&(sx>=0)&(sx<camera.width)&(sy>=0)&(sy<camera.height)
+        fallback=image[center_pixel[1],center_pixel[0],:3][::-1]
+        rgb=np.tile(fallback,(len(bary),1)); rgb[valid]=image[sy[valid],sx[valid],:3][:,::-1]
+        row,col=divmod(face_index,grid); atlas_y=row*tile_size; atlas_x=col*tile_size
+        atlas[atlas_y:atlas_y+tile_size,atlas_x:atlas_x+tile_size]=fallback
+        atlas[atlas_y+ys.ravel()[inside],atlas_x+xs.ravel()[inside]]=rgb
+        corners=np.column_stack(((atlas_x+tri_pixels[:,0])/(size-1),1-(atlas_y+tri_pixels[:,1])/(size-1)))
+        uv[face_index*3:face_index*3+3]=corners
+    return uv,atlas
+
+
 def export_mesh_glb(mesh: Mesh, output_path: str | Path) -> Path:
-    """Export static triangle geometry and optional per-vertex RGB colors as GLB."""
+    """Export static geometry as GLB with a baked UV texture or vertex-color fallback."""
     try: import trimesh
     except ImportError as exc: raise RuntimeError("trimesh is optional; install trimesh for GLB export") from exc
     vertices=np.asarray(mesh.vertices,float); faces=np.asarray(mesh.faces)
     if vertices.ndim!=2 or vertices.shape[1]!=3 or faces.ndim!=2 or faces.shape[1]!=3 or not np.isfinite(vertices).all() or faces.size==0 or faces.min()<0 or faces.max()>=len(vertices): raise PipelineError("Mesh must have finite (N,3) vertices and valid triangular faces")
-    # Board coordinates use +Z as up; glTF/Three.js uses +Y as up.
-    gltf_vertices=np.column_stack((vertices[:,0],vertices[:,2],-vertices[:,1]))
-    obj=trimesh.Trimesh(vertices=gltf_vertices,faces=faces,process=False)
-    if mesh.colors is not None:
+    if mesh.uv is not None or mesh.texture is not None:
+        uv=np.asarray(mesh.uv,float) if mesh.uv is not None else None
+        texture=np.asarray(mesh.texture) if mesh.texture is not None else None
+        if uv is None or texture is None or uv.shape!=(len(faces)*3,2) or texture.ndim!=3 or texture.shape[2]!=3 or not np.isfinite(uv).all(): raise PipelineError("Texture export requires finite per-face-corner UVs and an RGB atlas")
+        # Per-face UV tiles require split vertices at every triangle seam.
+        board_vertices=vertices[faces].reshape(-1,3)
+        gltf_vertices=np.column_stack((board_vertices[:,0],board_vertices[:,2],-board_vertices[:,1]))
+        obj=trimesh.Trimesh(vertices=gltf_vertices,faces=np.arange(len(gltf_vertices)).reshape(-1,3),process=False)
+        from PIL import Image
+        from trimesh.visual.material import PBRMaterial
+        from trimesh.visual.texture import TextureVisuals
+        material=PBRMaterial(name="Photo projection",baseColorTexture=Image.fromarray(np.clip(texture,0,255).astype(np.uint8)),metallicFactor=0.,roughnessFactor=.9)
+        obj.visual=TextureVisuals(uv=uv,material=material)
+    else:
+        # Board coordinates use +Z as up; glTF/Three.js uses +Y as up.
+        gltf_vertices=np.column_stack((vertices[:,0],vertices[:,2],-vertices[:,1]))
+        obj=trimesh.Trimesh(vertices=gltf_vertices,faces=faces,process=False)
+    if mesh.colors is not None and mesh.uv is None:
         col=np.asarray(mesh.colors)
         if col.shape!=(len(vertices),3) or not np.isfinite(col).all(): raise PipelineError("Vertex colors must have shape (N,3)")
         obj.visual.vertex_colors=np.column_stack([np.clip(col,0,255).astype(np.uint8),np.full(len(col),255,np.uint8)])

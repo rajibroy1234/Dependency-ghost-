@@ -13,14 +13,14 @@ This is an early, CPU-bound classical reconstruction prototype—not AI photogra
 
 ## Current reconstruction method and limitations
 
-The service detects a 4×4 `DICT_4X4_50` ArUco target with 40 mm markers and 10 mm gaps (190 mm outer square), estimates each camera pose with OpenCV `solvePnP`, obtains a foreground mask with GrabCut seeded by a central rectangle, carves a bounded voxel visual hull, extracts a surface with Marching Cubes, and projects source colors onto mesh vertices. Missing markers, excessive pose error, invalid segmentation, empty/inconsistent hulls, or uncovered vertices fail the job with a diagnostic; failure is not presented as a successful scan.
+The service detects a 4×4 `DICT_4X4_50` ArUco target with 40 mm markers and 10 mm gaps (190 mm outer square), estimates each camera pose with OpenCV `solvePnP`, obtains a foreground mask with GrabCut seeded by a central rectangle, carves a bounded voxel visual hull, extracts a surface with Marching Cubes, and bakes source colors into a per-triangle UV atlas. Missing markers, excessive pose error, invalid segmentation, empty/inconsistent hulls, uncovered faces, or atlas failures fail the job with a diagnostic; failure is not presented as a successful scan.
 
 - Print the calibration PDF at **100% / actual size**. Do not fit-to-page or resize the 190 mm square.
 - The same rigid board must remain visible in every view, with at least two readable markers. The initial camera intrinsics are approximated from image dimensions (square pixels, centered principal point, zero distortion); no separate lens-calibration workflow is implemented.
 - Keep the object centered, within the board-sized 190 mm workspace above the board, against a plain/high-contrast background. This fixed bounding-volume assumption is not suitable for arbitrary rooms or large objects.
 - GrabCut from a fixed central rectangle can select the wrong foreground. Reflective/transparent objects, thin structures, occlusions, clutter, shadows, changing backgrounds, and poor view overlap can produce a poor scan or a failure.
 - Visual-hull carving cannot recover concavities that are not constrained by silhouettes. The default grid is coarse (48³ voxels; configurable within a hard 96³ cap), so fine detail is lost.
-- Color is projected as per-vertex color, **not a UV texture bake**. The server GLB is static. The browser can add a basic turntable/bounce animation clip at export; animation settings/keyframes are not persisted and there is no complete production timeline/rigging editor.
+- Texture baking assigns each triangle its own small atlas tile and samples its best-facing source view. This creates UV seams and does not blend exposure across views. The server GLB is static. The browser can add a basic turntable/bounce animation clip at export; animation settings/keyframes are not persisted and there is no complete production timeline/rigging editor.
 - The worker runs synchronously as a FastAPI background task. Jobs run in the API process and can be interrupted by process restarts; use a durable queue/worker and persistent database/storage for production.
 
 ## Requirements
@@ -69,7 +69,7 @@ pnpm build
 JWT_SECRET='test-only-secret-with-enough-entropy' PYTHONPATH=backend backend/.venv/bin/pytest -q backend/tests
 ```
 
-The Python suite exercises authentication, refresh rotation, user isolation, upload validation/storage, ArUco pose failures, segmentation, bounded visual-hull behavior, and reconstruction API requirements. It uses synthetic images; it does not certify real-world reconstruction quality.
+The Python suite exercises authentication, refresh rotation, user isolation, upload validation/storage, ArUco PDF/pose behavior, segmentation, bounded visual-hull and surface extraction, color projection, UV atlas generation, and GLB export. It uses synthetic images; it does not certify real-world reconstruction quality.
 
 ## Android / Capacitor
 

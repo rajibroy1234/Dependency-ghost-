@@ -19,7 +19,7 @@ A responsive dark workspace for storing photo sets, running transparent classica
 - FastAPI routes for health, auth, private projects, image upload, job state, result download, and calibration PDF.
 - SQLAlchemy models with user ownership; Argon2 password hashing; signed access tokens and digest-stored refresh-token rotation.
 - Upload count/size/type/signature/decode checks, randomized storage names, restrictive file permissions, and owner checks on project, job, and result access.
-- ArUco board detection and PnP camera-pose estimation; central-rectangle GrabCut; bounded multi-view visual hull; Marching Cubes surface; projected per-vertex colors; static server GLB.
+- ArUco board detection and PnP camera-pose estimation; central-rectangle GrabCut; bounded multi-view visual hull; Marching Cubes surface; per-triangle UV atlas baking; static textured server GLB.
 - Synthetic tests for security/API boundaries and pipeline behavior; no real-world quality guarantee is inferred from synthetic tests.
 
 ## Explicit limitations (not implemented)
@@ -27,7 +27,7 @@ A responsive dark workspace for storing photo sets, running transparent classica
 - This is **not** learned or AI-based photogrammetry and does not guarantee a watertight or photorealistic reconstruction.
 - It does not perform a separate camera calibration session; initial intrinsics are approximate. Every view must show the same known board with at least two detectable markers.
 - The worker assumes a 190 mm square board workspace and object centered above it within a 190 mm cube. The current segmentation rectangle may fail on difficult scenes. Strong concavities, occlusion, transparent/reflective surfaces, clutter, and insufficient views are unsupported or low quality.
-- Vertex color projection is not UV texture baking. No persisted animation/timeline/keyframe data, skeletal rig, animation editing UI, background task queue, durable job recovery, WebSocket/SSE, billing, or multi-user admin UI is implemented.
+- The simple atlas creates seams and does not blend view exposure. No persisted animation/timeline/keyframe data, skeletal rig, animation editing UI, background task queue, durable job recovery, WebSocket/SSE, billing, or multi-user admin UI is implemented.
 - Authentication tokens currently live in browser localStorage; production security requires further hardening.
 
 ## Operational and packaging requirements

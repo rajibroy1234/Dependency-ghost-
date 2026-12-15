@@ -30,9 +30,9 @@ The frontend uses React 18, TypeScript, Vite, Three.js and Capacitor 8. The back
 2. Detect at least two unique IDs from 0–15 per image, build board/image correspondences, estimate pose with OpenCV `solvePnP`, and reject missing detections or excessive reprojection error.
 3. Obtain a silhouette using either supplied-background difference or GrabCut seeded by a rectangle. The current runner uses a fixed central rectangle and reports a failure when resulting coverage is implausible.
 4. Intersect paired calibrated silhouette masks in a bounded voxel grid (default 48³, hard cap 96³).
-5. Extract a triangular surface with scikit-image Marching Cubes, apply limited smoothing, project view colors to visible mesh vertices, and export static GLB with trimesh.
+5. Extract a triangular surface with scikit-image Marching Cubes, apply limited smoothing, project source colors, bake a per-triangle UV atlas, and export a static textured GLB with trimesh.
 
-The runner's coordinate frame assumes the 190 mm board is the object workspace, with the object centered above it and inside a 190 mm vertical range. Camera intrinsics are approximated from image size unless explicit intrinsics are supplied to the primitive. The foreground rectangle is a baseline heuristic, not learned segmentation. A visual hull cannot reconstruct unconstrained concavities. Color projection is vertex color, not UV texture baking. Pipeline failures are saved as failed jobs with diagnostics rather than treated as success.
+The atlas gives every triangle its own small tile and selects the best-facing in-frame source view. It creates visible seams and does not blend colors across views. The runner's coordinate frame assumes the 190 mm board is the object workspace, with the object centered above it and inside a 190 mm vertical range. Camera intrinsics are approximated from image size unless explicit intrinsics are supplied to the primitive. The foreground rectangle is a baseline heuristic, not learned segmentation. A visual hull cannot reconstruct unconstrained concavities. Pipeline failures are saved as failed jobs with diagnostics rather than treated as success.
 
 ## Operational limits
 
