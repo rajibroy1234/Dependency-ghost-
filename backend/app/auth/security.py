@@ -10,7 +10,7 @@ import jwt
 from pwdlib import PasswordHash
 
 password_hash = PasswordHash.recommended()
-JWT_SECRET = os.getenv("JWT_SECRET") or os.getenv("SECRET_KEY")
+JWT_SECRET = os.getenv("GHOST_CANVAS_JWT_SECRET") or os.getenv("JWT_SECRET") or os.getenv("SECRET_KEY")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
 REFRESH_TOKEN_DAYS = int(os.getenv("REFRESH_TOKEN_DAYS", "30"))
