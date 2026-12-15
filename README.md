@@ -1,50 +1,33 @@
-# Ghost Canvas — Photo-to-Animated-Scene Studio
+# Ghost Canvas — Photo-to-Hand-Drawn Asset Studio
 
-Ghost Canvas is a React/TypeScript + Three.js client backed by a FastAPI service. It supports account registration/login, JWT access and rotating refresh tokens, per-user project isolation, validated private photo uploads, ArUco calibration-board PDF download, a classical multi-view reconstruction job, authenticated GLB download/preview, and animated GLB export from the reconstructed mesh.
+Ghost Canvas turns a photo into hand-drawn vector paths and ready-to-use assets. The React/TypeScript client processes images locally with HTML Canvas 2D and classical JavaScript algorithms; image processing does not call an external AI service.
 
-This is an early, CPU-bound classical reconstruction prototype—not AI photogrammetry, a production scanning service, or a full keyframe editor. Read [architecture.md](architecture.md) for the implementation boundary and [requirements.md](requirements.md) for the current product requirements.
+## What the studio does
 
-## Implemented workflow
+- Upload a raster image or try one of the included cup, doodle, and geometric-object samples. Images are resized to a maximum dimension of 600 pixels before processing.
+- Inspect the Original, Edge Map, Traced Vectors, and Final Output pipeline stages.
+- Tune Sobel edge threshold and Ramer–Douglas–Peucker detail reduction with debounced previews. Connected edge components are traced into polylines, short noise paths are filtered, and vectors are smoothed for a pen-drawn look.
+- Toggle a subtle procedural paper texture and review live edge-pixel / vector-point statistics.
+- Export a smoothed SVG, copy draw-on CSS, download a four-frame line-boil sprite sheet, export a normalized convex-polygon hitbox as JSON, and record a stroke-by-stroke WebM animation.
+- Preview the sprite animation at 8 FPS with a dashed collider overlay.
 
-1. Register or sign in. The API stores Argon2 password hashes; access tokens are short-lived and refresh tokens are stored by digest and rotated on use.
-2. Create a project and upload one or more raster photos (up to 30 files, 20 MiB per file). Photo upload does not require a project title, multiple views, or ArUco markers.
-3. Optionally start a server 3D job from any number of uploaded photos, including one.
-4. When calibration and multi-view reconstruction work, the client previews that mesh. If camera poses cannot be recovered, the server still returns a colored 3D photo-relief from all uploaded views and displays a warning; that fallback is not a geometrically accurate reconstruction.
-
-## Current reconstruction method and limitations
-
-The service first attempts to detect a 4×4 `DICT_4X4_50` ArUco target with 40 mm markers and 10 mm gaps (190 mm outer square), estimate camera poses with OpenCV `solvePnP`, obtain foreground masks with GrabCut, carve a bounded voxel visual hull, and bake source colors into a per-triangle UV atlas. If pose estimation or the classical path fails, it creates a shallow colored relief panel for every uploaded image so the user still gets a GLB, with an explicit warning that it is only an approximate photo-relief and not a true object scan.
-
-- Print the calibration PDF at **100% / actual size**. Do not fit-to-page or resize the 190 mm square.
-- ArUco calibration is required only for the more accurate classical multi-view path, not for upload or best-effort 3D output. That path expects the same rigid board visible in each view, with at least two readable markers. Camera intrinsics are approximated from image dimensions; no separate lens-calibration workflow is implemented.
-- Keep the object centered, within the board-sized 190 mm workspace above the board, against a plain/high-contrast background. This fixed bounding-volume assumption is not suitable for arbitrary rooms or large objects.
-- GrabCut from a fixed central rectangle can select the wrong foreground. Reflective/transparent objects, thin structures, occlusions, clutter, shadows, changing backgrounds, and poor view overlap can produce a poor scan or a failure.
-- Visual-hull carving cannot recover concavities that are not constrained by silhouettes. The default grid is coarse (48³ voxels; configurable within a hard 96³ cap), so fine detail is lost.
-- Texture baking assigns each triangle its own small atlas tile and samples its best-facing source view. This creates UV seams and does not blend exposure across views. The server GLB is static. The browser can add a basic turntable/bounce animation clip at export; animation settings/keyframes are not persisted and there is no complete production timeline/rigging editor.
-- The worker runs synchronously as a FastAPI background task. Jobs run in the API process and can be interrupted by process restarts; use a durable queue/worker and persistent database/storage for production.
+The front end retains the existing account login and registration flow. Authentication still requires the configured FastAPI API server. Once signed in, image processing and asset exports run in the browser on the current device.
 
 ## Requirements
 
 - Node.js 22+ and pnpm 11.25.0 (pinned in `package.json`)
-- Python 3.10+ (the tested sandbox uses Python 3.12)
-- OpenCV contrib, NumPy, scikit-image, trimesh, Pillow and ReportLab (installed from `backend/requirements-api.txt`)
+- Python 3.10+ only when running the existing authentication API
 
-## Configure and run the API
-
-From the repository root:
+## Run the authentication API
 
 ```bash
 python3 -m venv backend/.venv
 backend/.venv/bin/pip install -r backend/requirements-api.txt
 cp .env.example .env
-# Replace JWT_SECRET with a long random secret before using real accounts.
+# Set JWT_SECRET to a long random value before using real accounts.
 set -a; . ./.env; set +a
 backend/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
 ```
-
-Set `JWT_SECRET` to a cryptographically random value (for example, generate one with `openssl rand -hex 32`). Never commit the populated `.env`. The default SQLite database and `STORAGE_DIR` paths are local-development defaults. A public deployment needs HTTPS, a production database, persistent/private storage, backups, request/rate limits, and an external durable worker. Configure `CORS_ORIGINS` to include only the exact web-client origins that need access.
-
-Health check: `GET /api/health`. Interactive API docs: `/docs`.
 
 ## Run the frontend
 
@@ -53,35 +36,13 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Vite proxies `/api` to `http://127.0.0.1:8000` for local development. Set `VITE_API_BASE_URL` to the API **origin** (for example `https://api.example.com`, without `/api`) for a built web client or Android app:
-
-```bash
-VITE_API_BASE_URL=https://api.example.com pnpm build
-```
-
-A native Android WebView cannot reach the development API via a relative `/api` path. If `VITE_API_BASE_URL` is absent, authentication will report that the Android API URL must be configured. The API host must be reachable by the device and use HTTPS outside local testing. Set that variable as a GitHub Actions repository variable named `VITE_API_BASE_URL` before producing a connected Android build.
+For a hosted frontend or Android build, set `VITE_API_BASE_URL` to the authentication API origin (for example `https://api.example.com`, without `/api`). A native Android WebView cannot reach the API through a relative `/api` path. See [ANDROID_DEVICE_TEST_GUIDE.md](ANDROID_DEVICE_TEST_GUIDE.md) for device testing.
 
 ## Tests and build
 
 ```bash
 pnpm test
 pnpm build
-JWT_SECRET='test-only-secret-with-enough-entropy' PYTHONPATH=backend backend/.venv/bin/pytest -q backend/tests
 ```
 
-The Python suite exercises authentication, refresh rotation, user isolation, upload validation/storage, ArUco PDF/pose behavior, segmentation, bounded visual-hull and surface extraction, color projection, UV atlas generation, and GLB export. It uses synthetic images; it does not certify real-world reconstruction quality.
-
-## Android / Capacitor
-
-The repository's GitHub Actions workflow builds the web client and a Capacitor **debug APK** on pushes to `main`, pull requests, or manual dispatch. The artifact is intended for testing/sideloading, not Play Store release. Before a connected APK build, define the Actions variable `VITE_API_BASE_URL` as the reachable HTTPS API origin; the value is embedded at build time. Android packaging requires the Android SDK and Java 21, provisioned by the workflow.
-
-For an already-configured local Android project:
-
-```bash
-pnpm install --frozen-lockfile
-VITE_API_BASE_URL=https://api.example.com pnpm build
-pnpm cap:sync
-pnpm android:debug
-```
-
-The APK output is `android/app/build/outputs/apk/debug/app-debug.apk`. See [ANDROID_DEVICE_TEST_GUIDE.md](ANDROID_DEVICE_TEST_GUIDE.md).
+The Node test suite covers the sketch image pipeline and exports as well as the repository's existing utility tests.
