@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.rajibroy.sfxstudio",
-  appName: "SFX Studio",
+  appName: "Mouth to SFX",
   webDir: "dist",
 };
 

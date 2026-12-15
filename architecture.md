@@ -1,39 +1,30 @@
-# SFX Studio — Architecture & Design
+# Mouth to SFX — Architecture
 
-## Product and approved direction
+## Product direction
 
-A browser-only procedural SFX workbench for UI/UX designers, game developers, and animators. Preserve the previous Dependency Ghost landing-page mood—deep graphite surfaces, restrained indigo, glass-like overlays, the floating sonic object, and a smooth fly-in to Studio—while replacing its prior Foley-only workflow with three focused modes.
+A browser-only, zero-AI voice-to-SFX resynthesizer. It reuses the prior app's dark precision visual language—obsidian canvas, soft indigo light, translucent panels, and a persistent acoustic core—while replacing preset sound design with record-once, switch-modes, and synthesize-from-curves workflow.
 
 ## Design system
 
-- **Movement:** Dark precision instrument UI with the cinematic, editorial landing-page character of the previous app.
-- **Principles:** (1) Quiet surfaces and thin hairlines; (2) one clear active control at a time; (3) show sound through motion and waveform, not decorative charts; (4) keep synthesis and export local to the browser.
-- **Palette:** `#08090A` canvas, `rgba(18,19,22,.76)` glass panel, `rgba(255,255,255,.085)` hairline, `#F2F2F4` primary type, `#858791` metadata, `#7B83E6` focused indigo. Mode accents may shift gently toward blue, teal, and violet, never into a rainbow.
-- **Layout:** Landing is a scrollable editorial page with a left-aligned hero and right-side floating acoustic object. Studio is a responsive full-screen instrument: compact top navigation, preset rail, central interactive test/curve stage, and a small parameter/export inspector. Mobile stacks the rail and controls without hiding the primary preview or Play action.
-- **Signature elements:** Elliptical orbital rings around a translucent sound object; tabular mono telemetry; translucent, hairline-bordered glass panels.
-- **Interaction/motion:** Controls have immediate audio/visual response. Landing-to-Studio uses a brief blur/scale fade and camera dolly; mode changes use a short cross-fade and restrained color shift. Honor reduced motion.
-- **Typography:** Manrope/Inter-style sans for interface and headings, DM Mono for seeds, frequency, duration, and status.
-- **Brand:** “Sound, made visible.” A tactile, precise tool for sound designers. Personality: restrained, curious, responsive.
-- **Voice examples:** “Shape a sound. Keep the take.” / “Preview is instant. Export stays on your device.”
-- **Mark:** A compact audio-line glyph inside a rounded, indigo hairline tile.
-- **Signature color:** Soft periwinkle indigo `#7B83E6`.
+- **Canvas/surfaces:** `#08090A`, soft central indigo ambient light, translucent glass panels, thin white hairlines.
+- **Typography:** clean sans-serif for controls and headings; monospace for pitch, level, ZCR, duration and seed readouts.
+- **Studio:** five target modes (Sci-Fi, Droid/NPC, UI Pop, Metal/Impact, Whoosh); central dual signal strip; optional DSP inspector; four macros (Pitch Shift, Texture/Grit, Energy, Space/Reverb); hold-to-record dock and local export menu.
+- **Access and privacy:** the mic button and Space key begin capture; release stops it, with an upper limit of six seconds. Capture is mono and in-memory. The user gets no raw-mic monitor by default, preventing feedback. Recording data is discarded after feature extraction; only numeric curves are retained in app state.
+- **Motion:** the Three.js canvas remains mounted across landing and studio views. Reduced-motion preferences are respected by CSS.
 
-## Architecture
+## Audio architecture
 
-- React + TypeScript + Vite, all synthesis and file rendering on-device.
-- One shared `AudioContext` bus (analyser → master gain → speakers), resumed on the first user gesture; offline exports use a compressor before rendering.
-- `src/audio.ts` builds sounds against `BaseAudioContext`; live preview and `OfflineAudioContext` exports share the same preset, four macro, easing-curve, and seeded-PRNG recipe.
-- `src/exporters.ts` creates PCM 16-bit WAV, MP3 via the tested self-contained browser bundle at `public/lame.min.js`, an 8-seed JSZip variation pack, and a copyable JavaScript snippet for UI sounds.
-- React state owns view, mode, active preset, macro values, seed, and overlays. Three.js uses a persistent canvas and reads mutable refs in its animation loop.
-- `src/visuals/ThreeStage.tsx` creates and disposes one Three.js stage; analyser levels animate the central object and orbit particles. It is decorative and interactive but never blocks audio export when WebGL is unavailable.
-- `public/manus-routes.json` declares the single `/` route before preview startup.
+- `src/dsp/micRecorder.ts` requests microphone access with echo cancellation, noise suppression and auto gain disabled; applies an 80 Hz high-pass filter; records mono PCM; trims quiet leading/trailing samples; and closes its capture context.
+- `src/dsp/featureExtractor.ts` is pure TypeScript. It analyzes 20 ms frames at 10 ms hops to produce RMS energy, YIN CMNDF pitch estimates (80–900 Hz), zero-crossing rate, transient timestamps and a simple speech-cadence estimate. Pitch tracks are median-smoothed.
+- `src/dsp/resynthesizer.ts` maps those curves to a tonal oscillator, a ZCR-driven filtered-noise layer, transient accents, filter automation, mild waveshaping, compressor and adjustable delay/reverb. The same `renderFromCurves` recipe serves OfflineAudioContext preview and export rendering.
+- `src/dsp/featureExporters.ts` renders PCM16 WAV, browser-side MP3 using the checked-in LAME bundle, four deterministic WAV variants in a JSZip archive, and a compact JavaScript recipe containing extracted features—not raw microphone audio.
+- Mic-free, pre-extracted demo curves are generated in `featureExtractor.ts`, and use the exact same resynthesis/export pipeline.
+- The pre-existing preset engine remains in `src/audio.ts` for compatibility and tests, but is not the Mouth-to-SFX product flow.
 
-## Capacitor packaging
+## Runtime and packaging
 
-- Capacitor 8.7.1 core, Android runtime, and CLI wrap the same React/Vite app; `capacitor.config.ts` points `webDir` to the production `dist/` output and uses application ID `com.rajibroy.sfxstudio`.
-- `pnpm cap:sync` copies the built web app into the committed `android/` project. Audio synthesis and exports remain on-device; the Android app does not need an API server.
-- The Android wrapper uses the Capacitor 8 toolchain, with Android API 24 minimum, API 36 compile/target SDK, Gradle 8.14.3, and Java 21. The requested deliverables are the web build ZIP and a debug-signed APK; publishing an iOS binary requires macOS and Xcode and is outside this build environment.
+React + TypeScript + Vite provide the app shell; Three.js provides one persistent visual stage; native Web Audio performs capture, processing, playback and offline rendering. Capacitor 8 wraps the same locally bundled web app for Android. No server, account, AI inference or audio upload is required. Browser microphone use requires HTTPS (or localhost) and permission.
 
-## Dependencies
+## Quality checks
 
-React, React DOM, TypeScript, Vite, Three.js, lucide-react and JSZip, plus the local LAME encoder browser bundle. No backend, database, sample library, microphone permission, or external audio service is required.
+Run `pnpm test` and `pnpm build`. Keep audio capture limited to six seconds, ensure permissions and quiet-take errors are surfaced, avoid abrupt gain changes, and verify WAV/MP3/ZIP/JS export from both mic and demo features.

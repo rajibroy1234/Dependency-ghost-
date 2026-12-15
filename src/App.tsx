@@ -1,44 +1,212 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import type {PointerEvent as ReactPointerEvent, CSSProperties} from 'react';
-import {Activity,ArrowDown,ArrowLeft,ArrowRight,ArrowUpRight,AudioLines,Check,ChevronDown,Command,Copy,Download,Gamepad2,Music2,Pause,Play,Plus,RotateCcw,Search,Settings2,Shuffle,Sparkles,Square,Volume2,Waves,X} from 'lucide-react';
-import {DEFAULT_MACROS,PRESETS,getAnalyser,playPreset,setVolume,type Macros,type Mode,type Preset} from './audio';
-import {copyUiCode,exportAudio,exportPack,uiSnippet} from './exporters';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Activity, ArrowLeft, ArrowRight, AudioLines, Check, ChevronDown, Copy, Download, Mic, Pause, Play, Settings2, Sparkles, Square, Waves, X } from 'lucide-react';
 import ThreeStage from './ThreeStage';
-const MODE_INFO:Record<Mode,{name:string;small:string;title:string;desc:string;icon:typeof AudioLines;accent:string}>={ui:{name:'UI / UX',small:'INTERFACE',title:'Micro-interactions, made audible.',desc:'Design the tiny sounds that make a product feel unmistakably alive.',icon:AudioLines,accent:'#9298f2'},game:{name:'Game',small:'GAMEPLAY',title:'Give every action a reaction.',desc:'From inventory pings to heavy impacts, shape a world one sound at a time.',icon:Gamepad2,accent:'#6bbdca'},animation:{name:'Animation',small:'MOTION',title:'Give movement a voice.',desc:'Match the gesture, the curve and the sound—then export the exact take.',icon:Waves,accent:'#b18ae8'}};
-const range=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-function App(){
- const [view,setView]=useState<'landing'|'studio'>('landing'),[leaving,setLeaving]=useState(false),[mode,setMode]=useState<Mode>('ui'),[presetId,setPresetId]=useState('ui-click'),[macros,setMacros]=useState<Macros>(DEFAULT_MACROS),[seed,setSeed]=useState(8492),[playing,setPlaying]=useState(false),[level,setLevel]=useState(0),[wave,setWave]=useState<number[]>(Array.from({length:42},(_,i)=>.08+Math.abs(Math.sin(i*.71))*.16)),[query,setQuery]=useState(''),[palette,setPalette]=useState(false),[inspector,setInspector]=useState(false),[codeOpen,setCodeOpen]=useState(false),[busy,setBusy]=useState(''),[notice,setNotice]=useState(''),[muted,setMuted]=useState(false),[toggleOn,setToggleOn]=useState(true),[toastOn,setToastOn]=useState(false),[curveHandle,setCurveHandle]=useState<number|null>(null);
- const noticeTimer=useRef<number|null>(null),stagePulse=useRef(0);const preset=PRESETS.find(p=>p.id===presetId)??PRESETS[0];const info=MODE_INFO[mode];
- const say=useCallback((text:string)=>{setNotice(text);if(noticeTimer.current)clearTimeout(noticeTimer.current);noticeTimer.current=window.setTimeout(()=>setNotice(''),3000);},[]);
- const openStudio=useCallback((m:Mode='ui')=>{setMode(m);setPresetId(PRESETS.find(p=>p.mode===m)!.id);setLeaving(true);window.setTimeout(()=>{setView('studio');setLeaving(false);},520);},[]);
- const chooseMode=(m:Mode)=>{setMode(m);setPresetId(PRESETS.find(p=>p.mode===m)!.id);stagePulse.current=.6;};
- const choosePreset=(p:Preset)=>{setMode(p.mode);setPresetId(p.id);setPalette(false);setQuery('');stagePulse.current=.55;};
- const play=useCallback(async(p:Preset=preset,overrideSeed=seed)=>{try{await playPreset(p,macros,overrideSeed);setPlaying(true);stagePulse.current=1;window.setTimeout(()=>setPlaying(false),Math.min(1800,macros.duration*2200));say(`${p.name} preview`);}catch(e){say(e instanceof Error?e.message:'Could not start audio. Tap to enable sound.');}},[macros,preset,seed,say]);
- const exportFile=async(format:'wav'|'mp3'|'zip')=>{if(busy)return;setBusy(format==='zip'?'Rendering pack…':`Rendering ${format.toUpperCase()}…`);try{if(format==='zip')await exportPack(preset,macros,seed);else await exportAudio(preset,macros,seed,format);say(format==='zip'?'8-variation pack saved locally':`${format.toUpperCase()} saved locally`);}catch(e){say(e instanceof Error?e.message:'Export failed. Try again.');}finally{setBusy('');}};
- const randomSeed=()=>{const n=crypto.getRandomValues(new Uint32Array(1))[0]%999999;setSeed(n);say(`New variation · seed ${n}`);};
- useEffect(()=>()=>{if(noticeTimer.current)clearTimeout(noticeTimer.current);},[]);
- useEffect(()=>{if(view!=='studio')return;let raf=0,last=0;const bins=new Uint8Array(64);const tick=(t:number)=>{raf=requestAnimationFrame(tick);if(t-last<90)return;last=t;const a=getAnalyser();let vals:number[]=[];if(a){a.getByteFrequencyData(bins);vals=Array.from({length:42},(_,i)=>Math.max(.06,bins[Math.min(63,Math.floor(i/42*64))]/255));setLevel(vals.reduce((s,v)=>s+v,0)/42);}else vals=Array.from({length:42},(_,i)=>.07+Math.abs(Math.sin(t/180+i*.52))*(playing ? .65 : .2));setWave(vals);};raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);},[view,playing]);
- useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(v=>!v);}if(e.key==='Escape'){setPalette(false);setCodeOpen(false);}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[]);
- useEffect(()=>{if(curveHandle===null)return;const move=(e:PointerEvent)=>{const el=document.getElementById('curve-editor');if(!el)return;const r=el.getBoundingClientRect(),x=range((e.clientX-r.left)/r.width,0,1),y=1-range((e.clientY-r.top)/r.height,0,1);setMacros(m=>{const c=[...m.curve] as [number,number,number,number];c[curveHandle*2]=x;c[curveHandle*2+1]=y;return {...m,curve:c};});};const up=()=>setCurveHandle(null);window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);return()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);};},[curveHandle]);
- const filtered=useMemo(()=>PRESETS.filter(p=>(!query||`${p.name} ${p.hint} ${p.mode}`.toLowerCase().includes(query.toLowerCase()))),[query]);
- const startDrag=(i:number,e:ReactPointerEvent)=>{e.preventDefault();setCurveHandle(i);};
- const cardMode=(m:Mode)=>{const x=MODE_INFO[m],Icon=x.icon;return <button key={m} className={`world-card world-${m}`} onClick={()=>openStudio(m)}><span className="world-index">0{m==='ui'?1:m==='game'?2:3} / {x.small}</span><span className="world-icon"><Icon size={16}/></span><b>{x.name==='UI / UX'?'Interface sounds':x.name==='Game'?'Gameplay SFX':'Motion sound'}</b><small>{m==='ui'?'Polished clicks, toggles and feedback for digital products.':m==='game'?'Impacts, pickups and world-building effects with personality.':'Curve-led whooshes, springs and liquid movement.'}</small><span className="world-cta">Open mode <ArrowUpRight size={13}/></span></button>;};
- const hero=<main className={`landing-screen ${leaving?'launching':''}`}><header className="landing-nav"><a className="landing-brand" href="#top"><span className="landing-mark"><AudioLines size={17}/></span><span><b>SFX STUDIO</b><small>PROCEDURAL SOUND DESIGN</small></span></a><div className="landing-nav-links"><a href="#worlds">Sound modes</a><a href="#engine">How it works</a><button className="landing-enter-link" onClick={()=>openStudio('ui')}>Open Studio <ArrowUpRight size={14}/></button></div></header><section className="landing-hero" id="top"><div className="landing-copy"><div className="landing-eyebrow"><i/> PROCEDURAL SOUND WORKBENCH <span>—</span> 01.0</div><h1>Sound, made<br/><em>visible.</em></h1><p>Build the sound behind a button, a boss battle or a beautifully timed transition. Shape it. Hear it. Take it with you.</p><div className="landing-cta-row"><button className="launch-studio-button" onClick={()=>openStudio('ui')}><span>Launch Studio</span><ArrowUpRight size={16}/></button><span className="landing-hint"><kbd>⌘</kbd><kbd>K</kbd> to explore</span></div><div className="landing-trust"><span><i/> Synthesized on your device</span><span>·</span><span>No samples. No uploads.</span></div></div><div className="hero-scene-copy"><div className="hero-scene-kicker">LIVE SYNTH / 001</div><div className="hero-orbit-ring ring-one"/><div className="hero-orbit-ring ring-two"/><div className="hero-object-glass"/><div className="hero-scene-caption"><span>Soft click</span><small>UI / UX · 390 HZ</small></div><div className="hero-signal">{Array.from({length:24},(_,i)=><i key={i}/>)}</div></div><div className="landing-scroll-cue"><span>SCROLL TO EXPLORE</span><ArrowDown size={13}/></div></section><section className="landing-worlds" id="worlds"><div className="landing-section-head"><div><span className="landing-eyebrow">ONE STUDIO. THREE DISCIPLINES.</span><h2>Make a sound.<br/><em>Give it a purpose.</em></h2></div><p>From interaction micro-sounds to game feedback and animated motion. Every waveform starts as a controllable synthesis—not a stock clip.</p></div><div className="world-cards">{(['ui','game','animation'] as Mode[]).map(cardMode)}</div></section><section className="landing-library" id="engine"><div className="landing-library-title"><div><span className="landing-eyebrow">A SMALL TOOLKIT. A WIDE SONIC RANGE.</span><h2>Three modes.<br/><em>Endless character.</em></h2></div><span className="catalog-count">15 <small>STARTING PRESETS</small><i/> 4 <small>LIVE MACROS</small></span></div><div className="landing-category-row"><button onClick={()=>openStudio('ui')}>Interface cues <ArrowRight size={13}/></button><button onClick={()=>openStudio('game')}>Game feedback <ArrowRight size={13}/></button><button onClick={()=>openStudio('animation')}>Motion & easing <ArrowRight size={13}/></button></div></section><footer className="landing-footer"><span>SFX STUDIO <i>©</i> SOUND, MADE VISIBLE</span><span>DESIGNED FOR THE SPACE BETWEEN SOUND AND SIGHT</span><button onClick={()=>openStudio('ui')}>Enter the instrument <ArrowUpRight size={13}/></button></footer></main>;
- const path=`M 28 100 C ${28+macros.curve[0]*110} ${100-macros.curve[1]*82}, ${28+macros.curve[2]*110} ${100-macros.curve[3]*82}, 138 18`;
- const modePresets=PRESETS.filter(p=>p.mode===mode);
- return <div className={`dg-app ${view==='studio'?'studio-live':'landing-live'}`}><div className="persistent-scene"><ThreeStage mode={mode} pulse={stagePulse.current}/></div>{view==='landing'?hero:<div className="studio-workspace"><header className="studio-topbar"><button className="back-home" onClick={()=>{setView('landing');setPlaying(false);}}><ArrowLeft size={15}/><span>Home</span></button><div className="mode-switch">{(['ui','game','animation'] as Mode[]).map(m=>{const I=MODE_INFO[m].icon;return <button key={m} className={mode===m?'active':''} onClick={()=>chooseMode(m)}><I size={14}/><span>{MODE_INFO[m].name}</span></button>;})}</div><div className="top-actions"><button className="icon-button" onClick={()=>setPalette(true)} title="Search presets"><Search size={15}/><kbd>⌘K</kbd></button><button className="volume-button" onClick={()=>setMuted(v=>{setVolume(v?0:.72);return !v;})}><Volume2 size={15} style={{opacity:muted ? 0.45 : 1}}/></button></div></header>
- <div className="studio-title-row"><div><span className="eyebrow"><i style={{background:info.accent}}/>{info.small} / PROCEDURAL SFX</span><h1>{info.title}</h1><p>{info.desc}</p></div><button className="seed-pill" onClick={randomSeed}><Shuffle size={13}/> SEED <b>{String(seed).padStart(4,'0')}</b><span>↻</span></button></div>
- <div className="studio-grid"><aside className="preset-panel glass-panel"><div className="panel-heading"><div><span className="micro-label">SOUND LIBRARY</span><h2>Presets <small>{modePresets.length}</small></h2></div><button className="small-icon" onClick={randomSeed} title="Random seed"><Shuffle size={14}/></button></div><label className="preset-search"><Search size={13}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a sound…"/></label><div className="preset-list">{modePresets.filter(p=>!query||`${p.name} ${p.hint}`.toLowerCase().includes(query.toLowerCase())).map((p,i)=><button key={p.id} className={`preset-row ${presetId===p.id?'selected':''}`} onClick={()=>choosePreset(p)}><span className="preset-mark">{p.icon}</span><span className="preset-copy"><b>{p.name}</b><small>{p.hint}</small></span><kbd>{String(i+1).padStart(2,'0')}</kbd></button>)}</div><div className="preset-foot"><span><i/> LOCAL SYNTH</span><span>{modePresets.length} PRESETS</span></div></aside>
- <section className="preview-panel glass-panel"><div className="preview-topline"><span><span className="live-dot"/> LIVE PREVIEW</span><span>{preset.name.toUpperCase()} <i>/</i> {mode.toUpperCase()}</span></div><div className="orb-stage"><ThreeStage mode={mode} pulse={stagePulse.current}/><div className="orb-caption"><small>ACTIVE SOUND</small><b>{preset.name}</b><span>{preset.hint}</span></div></div>
- {mode==='ui'?<div className="testboard"><div className="testboard-head"><span className="micro-label">INTERACTION TESTBOARD</span><span className="testboard-hint">Tap to audition · click generates sound</span></div><div className="test-controls"><button className="demo-button primary" onClick={()=>void play(PRESETS.find(p=>p.id==='ui-click')!)}><MousePointerIcon/> Button click</button><button className={`demo-toggle ${toggleOn?'on':''}`} onClick={()=>{setToggleOn(v=>!v);void play(PRESETS.find(p=>p.id==='ui-toggle')!);}}><span/><b>{toggleOn?'On':'Off'}</b></button><button className="demo-button" onClick={()=>{setToastOn(true);void play(PRESETS.find(p=>p.id==='ui-success')!);setTimeout(()=>setToastOn(false),1600);}}><Check size={14}/> Success toast</button><button className="demo-button quiet" onClick={()=>void play(PRESETS.find(p=>p.id==='ui-error')!)}><X size={14}/> Error</button></div>{toastOn&&<div className="demo-toast"><Check size={13}/> Changes saved</div>}</div>:mode==='game'?<div className="testboard"><div className="testboard-head"><span className="micro-label">GAMEPAD / TRIGGER ZONE</span><span className="testboard-hint">Press a tile to trigger its sound</span></div><div className="game-grid">{modePresets.slice(0,6).map(p=><button key={p.id} className="game-trigger" onPointerDown={()=>void play(p)}><span>{p.icon}</span><b>{p.name}</b><small>{p.hint.split(' ').slice(0,4).join(' ')}</small></button>)}</div></div>:<div className="testboard curve-board"><div className="testboard-head"><span className="micro-label">EASING CURVE / CUBIC BEZIER</span><span className="testboard-hint">Drag either handle to reshape the motion</span></div><div className="curve-row"><svg id="curve-editor" viewBox="0 0 166 120" className="curve-svg"><path className="curve-grid" d="M28 18V100H138M28 59H138M83 18V100"/><path className="curve-line" d={path}/><line className="curve-guide" x1="28" y1="100" x2={28+macros.curve[0]*110} y2={100-macros.curve[1]*82}/><line className="curve-guide" x1="138" y1="18" x2={28+macros.curve[2]*110} y2={100-macros.curve[3]*82}/><circle className="curve-handle" cx={28+macros.curve[0]*110} cy={100-macros.curve[1]*82} r="5" onPointerDown={e=>startDrag(0,e)}/><circle className="curve-handle second" cx={28+macros.curve[2]*110} cy={100-macros.curve[3]*82} r="5" onPointerDown={e=>startDrag(1,e)}/></svg><div className="curve-info"><b>Curve velocity shapes the sound.</b><span>Adjust the control points, then audition a motion cue against the curve.</span><button className="curve-play" onClick={()=>void play(preset)}><Play size={13} fill="currentColor"/> Preview motion</button><code>cubic-bezier({macros.curve.map(v=>v.toFixed(2)).join(', ')})</code></div></div></div>}
- <div className="waveform-panel"><div className="wave-label"><span><Activity size={13}/> SIGNAL</span><span>{Math.round(level*100).toString().padStart(2,'0')}% <i>·</i> 44.1 KHZ</span></div><div className={`waveform ${playing?'active':''}`}>{wave.map((v,i)=><i key={i} style={{height:`${Math.max(3,Math.min(34,4+v*38))}px`}}/>)}</div></div><div className="transport"><div className="transport-meta"><span className="live-dot"/><b>{playing?'PLAYING':'READY TO PREVIEW'}</b><small>{preset.name} · {macros.duration.toFixed(2)}s</small></div><button className="play-button" onClick={()=>void play()}>{playing?<Pause size={15} fill="currentColor"/>:<Play size={15} fill="currentColor"/>}<span>{playing?'Replay sound':'Preview sound'}</span><kbd>Space</kbd></button></div></section>
- <aside className={`inspector-panel glass-panel ${inspector?'open':''}`}><div className="panel-heading"><div><span className="micro-label">SOUND SHAPING</span><h2>Parameters</h2></div><button className="small-icon inspector-close" onClick={()=>setInspector(v=>!v)}><X size={14}/></button></div><Macro label="Tone / material" value={macros.tone} min={0} max={1} step={.01} display={macros.tone<.35?'Soft':macros.tone<.7?'Balanced':'Bright'} onChange={v=>setMacros(m=>({...m,tone:v}))}/><Macro label="Energy / force" value={macros.energy} min={.1} max={1} step={.01} display={`${Math.round(macros.energy*100)}%`} onChange={v=>setMacros(m=>({...m,energy:v}))}/><Macro label="Pitch" value={macros.pitch} min={-12} max={12} step={1} display={`${macros.pitch>0?'+':''}${macros.pitch} st`} onChange={v=>setMacros(m=>({...m,pitch:v}))}/><Macro label="Duration / decay" value={macros.duration} min={.08} max={1} step={.01} display={`${(macros.duration*2.1).toFixed(2)}s`} onChange={v=>setMacros(m=>({...m,duration:v}))}/><div className="inspector-divider"/><button className="random-button" onClick={randomSeed}><Shuffle size={13}/> Generate variation <span>↗</span></button><div className="export-head"><span className="micro-label">EXPORT LOCAL</span><span>NO UPLOADS</span></div><button className="export-row" onClick={()=>void exportFile('wav')} disabled={!!busy}><span className="export-icon">W</span><span><b>WAV audio</b><small>PCM · 16-bit · 44.1 kHz</small></span><Download size={14}/></button><button className="export-row" onClick={()=>void exportFile('mp3')} disabled={!!busy}><span className="export-icon mp3">M</span><span><b>MP3 audio</b><small>192 kbps · stereo</small></span><Download size={14}/></button><button className="export-row" onClick={()=>void exportFile('zip')} disabled={!!busy}><span className="export-icon zip">8×</span><span><b>Variation pack</b><small>8 seeded WAVs · ZIP</small></span><Download size={14}/></button>{mode==='ui'&&<button className="code-export" onClick={()=>setCodeOpen(true)}><Copy size={13}/> Copy UI sound JavaScript <ArrowUpRight size={12}/></button>}{busy&&<div className="busy-state"><span className="spinner"/>{busy}</div>}</aside>
- </div><footer className="studio-footer"><span>SFX STUDIO <i>·</i> RUNS LOCALLY IN YOUR BROWSER</span><button onClick={()=>setInspector(v=>!v)}><Settings2 size={13}/> {inspector?'Hide':'Show'} inspector</button><span>CTRL / ⌘ + K <i>·</i> SEARCH</span></footer></div>}
- {view==='landing'&&<div className="landing-overlay"/>}{notice&&<div className="studio-toast" role="status">{notice}</div>}
- {palette&&<div className="palette-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPalette(false);}}><section className="command-palette"><div className="command-search"><Search size={16}/><input autoFocus value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search presets, actions, commands…" onKeyDown={e=>{if(e.key==='Escape')setPalette(false);if(e.key==='Enter'&&filtered[0]){choosePreset(filtered[0]);if(view==='landing')setView('studio');}}}/><kbd>ESC</kbd></div><div className="command-list">{filtered.slice(0,12).map(p=><button key={p.id} onClick={()=>{choosePreset(p);if(view==='landing')setView('studio');}}><span className="command-type">{p.icon}</span><span><b>{p.name}</b><small>{MODE_INFO[p.mode].name} · {p.hint}</small></span><ArrowUpRight size={13}/></button>)}<button onClick={randomSeed}><span className="command-type"><Shuffle size={14}/></span><span><b>Generate random seed</b><small>Create a repeatable new variation</small></span><ArrowUpRight size={13}/></button><button onClick={()=>void exportFile('wav')}><span className="command-type"><Download size={14}/></span><span><b>Export current sound</b><small>Render a local WAV file</small></span><ArrowUpRight size={13}/></button></div><div className="command-footer">↑ ↓ NAVIGATE <span>↵ SELECT</span><span>FAST SEARCH / LOCAL INDEX</span></div></section></div>}
- {codeOpen&&<div className="palette-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCodeOpen(false);}}><section className="code-modal"><div className="modal-head"><div><span className="micro-label">UI SOUND EXPORT</span><h2>Copy-ready JavaScript</h2></div><button className="small-icon" onClick={()=>setCodeOpen(false)}><X size={15}/></button></div><p>Paste this self-contained Web Audio snippet into your interface project.</p><pre>{uiSnippet(preset,macros,seed)}</pre><button className="launch-studio-button copy-code" onClick={()=>void copyUiCode(preset,macros,seed).then(()=>say('JavaScript copied to clipboard')).catch(()=>say('Clipboard access unavailable'))}><Copy size={14}/> Copy code</button></section></div>}
- </div>;
+import { extractFeatures, makeDemoFeatures } from './dsp/featureExtractor';
+import { startRecording, type RecordingSession } from './dsp/micRecorder';
+import { exportFeatureAudio, exportFeaturePack, featureJsSnippet } from './dsp/featureExporters';
+import { playFeatureBuffer, renderFeatureOffline } from './dsp/resynthesizer';
+import { DEFAULT_SYNTH_MACROS, SYNTH_MODES, type FeatureCurves, type SynthMacros, type SynthMode } from './dsp/types';
+import type { Mode } from './audio';
+
+const BASE_MODE: Record<SynthMode, Mode> = { scifi: 'game', droid: 'game', ui: 'ui', metal: 'game', whoosh: 'animation' };
+const SEED_START = 8492;
+
+export default function App() {
+  const [view, setView] = useState<'landing' | 'studio'>('landing');
+  const [mode, setMode] = useState<SynthMode>('scifi');
+  const [macros, setMacros] = useState<SynthMacros>(DEFAULT_SYNTH_MACROS);
+  const [features, setFeatures] = useState<FeatureCurves | null>(null);
+  const [output, setOutput] = useState<AudioBuffer | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [rendering, setRendering] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [inspector, setInspector] = useState(false);
+  const [showExports, setShowExports] = useState(false);
+  const [seed, setSeed] = useState(SEED_START);
+  const [notice, setNotice] = useState('');
+  const session = useRef<RecordingSession | null>(null);
+  const captureIntent = useRef(false);
+  const timer = useRef<number | null>(null);
+  const playingTimer = useRef<number | null>(null);
+  const noticeTimer = useRef<number | null>(null);
+  const stagePulse = useRef(0);
+
+  const say = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 3400);
+  }, []);
+
+  const audition = useCallback(async (curves: FeatureCurves, selectedMode = mode, selectedMacros = macros, selectedSeed = seed) => {
+    setRendering(true);
+    try {
+      const rendered = await renderFeatureOffline(curves, selectedMode, selectedMacros, selectedSeed);
+      setOutput(rendered);
+      await playFeatureBuffer(rendered);
+      stagePulse.current = 1;
+      setPlaying(true);
+      if (playingTimer.current) window.clearTimeout(playingTimer.current);
+      playingTimer.current = window.setTimeout(() => setPlaying(false), rendered.duration * 1000);
+    } catch (error) {
+      say(error instanceof Error ? error.message : 'Could not render the sound. Try again.');
+    } finally {
+      setRendering(false);
+    }
+  }, [macros, mode, say, seed]);
+
+  const stopCapture = useCallback(async () => {
+    captureIntent.current = false;
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+    const active = session.current;
+    session.current = null;
+    if (!active) return;
+    setRecording(false);
+    try {
+      const samples = await active.stop();
+      const extracted = extractFeatures(samples, active.sampleRate, 'Microphone take');
+      setFeatures(extracted);
+      say(extracted.speechCadence ? `Speech cadence detected · ${extracted.cadenceHz.toFixed(1)} peaks/s` : 'Voice take analyzed · resynthesizing…');
+      await audition(extracted);
+    } catch (error) {
+      say(error instanceof Error ? error.message : 'Recording could not be analyzed.');
+    }
+  }, [audition, say]);
+
+  const startCapture = useCallback(async () => {
+    if (captureIntent.current || recording || rendering) return;
+    captureIntent.current = true;
+    setFeatures(null);
+    setOutput(null);
+    try {
+      const active = await startRecording();
+      if (!captureIntent.current) {
+        await active.stop();
+        return;
+      }
+      session.current = active;
+      setRecording(true);
+      say('Recording · release to synthesize (up to 6 seconds)');
+      timer.current = window.setTimeout(() => void stopCapture(), 6000);
+    } catch (error) {
+      captureIntent.current = false;
+      say(error instanceof Error ? error.message : 'Microphone permission was not granted.');
+    }
+  }, [recording, rendering, say, stopCapture]);
+
+  const loadDemo = useCallback(async (kind: 'woosh-boom' | 'tik-pop' | 'hello') => {
+    const sample = makeDemoFeatures(kind);
+    setFeatures(sample);
+    say(`${sample.source} · synthesizing…`);
+    await audition(sample);
+  }, [audition, say]);
+
+  const chooseMode = (next: SynthMode) => {
+    setMode(next);
+    stagePulse.current = 0.75;
+    if (features) void audition(features, next);
+  };
+
+  const updateMacro = (key: keyof SynthMacros, value: number) => {
+    const next = { ...macros, [key]: value };
+    setMacros(next);
+    if (features) void audition(features, mode, next);
+  };
+
+  const exportCurrent = async (kind: 'wav' | 'mp3' | 'zip' | 'js') => {
+    if (!features) { say('Record a voice or choose a demo before exporting.'); return; }
+    try {
+      if (kind === 'js') {
+        await navigator.clipboard.writeText(featureJsSnippet(features, mode, macros));
+        say('Feature-driven JavaScript copied to clipboard');
+      } else if (kind === 'zip') {
+        setRendering(true);
+        await exportFeaturePack(features, mode, macros, seed);
+        say('Four WAV variations saved as a ZIP');
+      } else {
+        setRendering(true);
+        await exportFeatureAudio(features, mode, macros, seed, kind);
+        say(`${kind.toUpperCase()} export saved locally`);
+      }
+    } catch (error) {
+      say(error instanceof Error ? error.message : 'Export failed. Check browser download and clipboard permissions.');
+    } finally { setRendering(false); }
+  };
+
+  useEffect(() => {
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat || view !== 'studio' || (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'BUTTON'].includes(event.target.tagName))) return;
+      event.preventDefault();
+      void startCapture();
+    };
+    const keyUp = (event: KeyboardEvent) => { if (event.code === 'Space' && captureIntent.current) { event.preventDefault(); void stopCapture(); } };
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('keyup', keyUp);
+    return () => { window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); };
+  }, [startCapture, stopCapture, view]);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    if (playingTimer.current) window.clearTimeout(playingTimer.current);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    if (session.current) void session.current.stop();
+  }, []);
+
+  const selected = SYNTH_MODES.find((item) => item.id === mode)!;
+  const meanPitch = features ? average(features.pitch.filter((value) => value > 0)) : 0;
+  const meanRms = features ? average(features.rms) : 0;
+  const meanZcr = features ? average(features.zcr) : 0;
+  const bars = useMemo(() => waveform(output), [output]);
+  const pitchPoints = useMemo(() => curvePoints(features?.pitch ?? new Float32Array(), 220, 48, true), [features]);
+
+  return <main className={`mouth-app ${view === 'landing' ? 'landing-active' : 'studio-active'}`}>
+    <div className="mouth-stage"><ThreeStage mode={BASE_MODE[mode]} pulse={stagePulse.current}/></div>
+    {view === 'landing' ? <section className="mouth-landing">
+      <header className="mouth-nav"><a className="mouth-brand" href="#home"><span className="brand-icon"><AudioLines size={16}/></span><span><b>MOUTH TO SFX</b><small>ZERO-AI RESYNTHESIZER</small></span></a><span className="local-chip"><i/> 100% LOCAL AUDIO</span></header>
+      <div className="landing-content" id="home"><div className="hero-copy"><div className="kicker"><i/> VOICE IN · SOUND OUT</div><h1>Speak it.<br/><em>Synthesize it.</em></h1><p>Shape a sound with your voice. We extract pitch, energy and texture, then rebuild it as a clean procedural effect—without keeping or uploading your recording.</p><button className="primary-cta" onClick={() => setView('studio')}>Open Studio <ArrowRight size={16}/></button><div className="hero-proof"><span><Check size={13}/> No AI models</span><span><Check size={13}/> No audio upload</span><span><Check size={13}/> Browser-side exports</span></div></div>
+        <div className="hero-orb-label"><span>ACOUSTIC CORE / 001</span><b>VOICE → MATH → SFX</b><small>RMS · YIN f₀ · ZERO-CROSSING RATE</small></div></div>
+      <footer className="mouth-landing-footer"><span>MIC AUDIO IS PROCESSED IN MEMORY AND DISCARDED AFTER ANALYSIS.</span><button onClick={() => setView('studio')}>Try a demo <ArrowRight size={13}/></button></footer>
+    </section> : <section className="mouth-studio">
+      <header className="studio-header"><button className="home-button" onClick={() => setView('landing')}><ArrowLeft size={15}/> Home</button><div className="studio-brand"><AudioLines size={15}/> MOUTH TO SFX</div><button className={`inspect-toggle ${inspector ? 'active' : ''}`} onClick={() => setInspector((value) => !value)}><Activity size={15}/> Inspector</button></header>
+      <nav className="mode-pills" aria-label="Synth modes">{SYNTH_MODES.map((item) => <button key={item.id} className={mode === item.id ? 'active' : ''} onClick={() => chooseMode(item.id)}><span>{item.label}</span><small>{item.subtitle}</small></button>)}</nav>
+      <div className="studio-heading"><div><span className="kicker"><i/> {selected.label.toUpperCase()} / CURVE RESYNTHESIS</span><h1>Turn a voice into a sound.</h1><p>Hold the capture button, speak or vocalize, then release to generate.</p></div><div className="readout-pills"><Telemetry label="PITCH" value={meanPitch ? `${meanPitch.toFixed(0)} Hz` : '—'} /><Telemetry label="LEVEL" value={features ? `${(meanRms * 100).toFixed(1)}%` : '—'} /><Telemetry label="ZCR" value={features ? meanZcr.toFixed(2) : '—'} /></div></div>
+      <div className={`studio-columns ${inspector ? 'with-inspector' : ''}`}>
+        <section className="signal-card panel"><div className="section-label"><span><Waves size={14}/> SIGNAL STRIP</span><span>{features ? `${features.duration.toFixed(2)}s · ${features.source}` : 'WAITING FOR A VOICE'}</span></div><SignalStrip pitch={pitchPoints} waveform={bars} hasFeatures={!!features}/><div className="signal-legend"><span><i className="pitch-dot"/> Raw pitch contour</span><span><i className="wave-dot"/> Resynthesized output</span>{features?.speechCadence && <b className="cadence-tag">SPEECH CADENCE · {features.cadenceHz.toFixed(1)} Hz</b>}</div></section>
+        {inspector && <aside className="inspector-card panel"><div className="section-label"><span><Activity size={14}/> DSP INSPECTOR</span><button onClick={() => setInspector(false)} aria-label="Close inspector"><X size={14}/></button></div><div className="metric-grid"><Metric name="YIN PITCH" value={meanPitch ? `${meanPitch.toFixed(1)} Hz` : '—'}/><Metric name="RMS ENERGY" value={features ? `${(meanRms * 100).toFixed(1)}%` : '—'}/><Metric name="ZERO-CROSSING" value={features ? meanZcr.toFixed(3) : '—'}/><Metric name="TRANSIENTS" value={features ? String(features.transients.length) : '—'}/></div><div className="inspector-bars">{features ? Array.from(features.rms.slice(0, 40), (value, index) => <i key={index} style={{ height: `${Math.max(2, value * 140)}%` }}/>) : <span>Capture a voice to inspect the extracted curves.</span>}</div><p>20 ms frame · 10 ms hop · 80 Hz high-pass · YIN CMNDF</p></aside>}
+      </div>
+      <div className="studio-bottom">
+        <section className="demo-panel panel"><div className="section-label"><span><Sparkles size={14}/> MIC-FREE DEMOS</span><span>PRE-EXTRACTED CURVES</span></div><div className="demo-buttons"><button onClick={() => void loadDemo('woosh-boom')}><span>〰</span> Vwoosh-Boom</button><button onClick={() => void loadDemo('tik-pop')}><span>·</span> Tik-Pop</button><button onClick={() => void loadDemo('hello')}><span>◉</span> Hello Good Morning</button></div></section>
+        <section className="control-panel panel"><div className="control-topline"><span className="section-label"><span><Settings2 size={14}/> SOUND MACROS</span></span><button className="seed-button" onClick={() => { const next = crypto.getRandomValues(new Uint32Array(1))[0]; setSeed(next); if (features) void audition(features, mode, macros, next); }}>SEED <b>{String(seed).padStart(4, '0')}</b> ↻</button></div><div className="macro-grid"><Macro label="Pitch shift" value={macros.pitchShift} min={-12} max={12} step={1} display={`${macros.pitchShift > 0 ? '+' : ''}${macros.pitchShift} st`} onChange={(value) => updateMacro('pitchShift', value)}/><Macro label="Texture / grit" value={macros.texture} min={0} max={1} step={0.01} display={`${Math.round(macros.texture * 100)}%`} onChange={(value) => updateMacro('texture', value)}/><Macro label="Energy" value={macros.energy} min={0.15} max={1} step={0.01} display={`${Math.round(macros.energy * 100)}%`} onChange={(value) => updateMacro('energy', value)}/><Macro label="Space / reverb" value={macros.space} min={0} max={1} step={0.01} display={`${Math.round(macros.space * 100)}%`} onChange={(value) => updateMacro('space', value)}/></div></section>
+      </div>
+      <div className="bottom-dock panel"><div className="record-help"><span className={`record-indicator ${recording ? 'on' : ''}`}/><div><b>{recording ? 'RECORDING YOUR VOICE' : rendering ? 'RESYNTHESIZING…' : features ? 'TAKE READY' : 'READY TO CAPTURE'}</b><small>{recording ? 'Release to make your SFX' : 'Hold the button or press Space · 1–6 seconds'}</small></div></div><button className={`capture-button ${recording ? 'recording' : ''}`} disabled={rendering} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); void startCapture(); }} onPointerUp={(event) => { event.preventDefault(); void stopCapture(); }} onPointerCancel={() => void stopCapture()}><span className="capture-icon">{recording ? <Square size={15} fill="currentColor"/> : <Mic size={17}/>}</span><span>{recording ? 'Release to synthesize' : 'Hold to record'}</span></button><div className="play-export"><button className="play-again" disabled={!output || rendering} onClick={() => output && void playFeatureBuffer(output).then(() => { setPlaying(true); window.setTimeout(() => setPlaying(false), output.duration * 1000); })}>{playing ? <Pause size={15}/> : <Play size={15} fill="currentColor"/>}<span>{playing ? 'Playing' : 'Preview'}</span></button><div className="export-wrap"><button className="export-menu-button" disabled={!features || rendering} onClick={() => setShowExports((value) => !value)}><Download size={14}/> Export <ChevronDown size={13}/></button>{showExports && <div className="export-menu"><button onClick={() => { setShowExports(false); void exportCurrent('mp3'); }}>MP3 · 192 kbps</button><button onClick={() => { setShowExports(false); void exportCurrent('wav'); }}>WAV · 16-bit PCM</button><button onClick={() => { setShowExports(false); void exportCurrent('zip'); }}>4× Variations · ZIP</button><button onClick={() => { setShowExports(false); void exportCurrent('js'); }}><Copy size={12}/> Copy JS recipe</button></div>}</div></div></div>
+      <footer className="studio-footnote"><span>ZERO-AI DSP · RECORDING STAYS IN MEMORY · NOT UPLOADED</span><span>SPACE TO RECORD <i/> MODE SWITCH TO RE-SYNTHESIZE</span></footer>
+    </section>}
+    {notice && <div className="mouth-toast" role="status">{notice}</div>}
+  </main>;
 }
-function Macro({label,value,min,max,step,display,onChange}:{label:string;value:number;min:number;max:number;step:number;display:string;onChange:(v:number)=>void}){return <label className="macro-control"><span><b>{label}</b><code>{display}</code></span><input type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(Number(e.target.value))}/><i className="range-track" style={{'--range':`${((value-min)/(max-min))*100}%`} as CSSProperties}/></label>;}
-function MousePointerIcon(){return <span className="pointer-glyph">↖</span>}
-export default App;
+
+function average(values: Float32Array | number[]) { let sum = 0; for (const value of values) sum += value; return values.length ? sum / values.length : 0; }
+function waveform(buffer: AudioBuffer | null) {
+  if (!buffer) return [];
+  const data = buffer.getChannelData(0);
+  const size = Math.max(1, Math.floor(data.length / 60));
+  return Array.from({ length: 60 }, (_, index) => {
+    let peak = 0;
+    for (let i = index * size; i < Math.min(data.length, (index + 1) * size); i++) peak = Math.max(peak, Math.abs(data[i]));
+    return peak;
+  });
+}
+function curvePoints(values: Float32Array, width: number, height: number, normalized: boolean) {
+  if (!values.length) return '';
+  const voiced = Array.from(values).filter((value) => value > 0);
+  const min = normalized ? Math.min(...voiced, 80) : 0;
+  const max = normalized ? Math.max(...voiced, 900) : 1;
+  return Array.from(values, (value, index) => `${(index / Math.max(1, values.length - 1) * width).toFixed(1)},${(height - (normalized ? (value - min) / (max - min) : value) * (height - 4) - 2).toFixed(1)}`).join(' ');
+}
+function SignalStrip({ pitch, waveform, hasFeatures }: { pitch: string; waveform: number[]; hasFeatures: boolean }) {
+  return <div className="signal-graphs"><div className="graph-row"><span>PITCH</span><svg viewBox="0 0 220 48" preserveAspectRatio="none"><path className="graph-grid" d="M0 12H220M0 24H220M0 36H220"/><polyline className="pitch-line" points={pitch}/></svg></div><div className="graph-row"><span>SFX</span><div className="wave-bars">{(hasFeatures ? waveform : Array.from({ length: 60 }, () => 0)).map((value, index) => <i key={index} style={{ height: `${Math.max(2, value * 100)}%` }}/>)}</div></div>{!hasFeatures && <div className="empty-signal">Your voice’s pitch trace and generated waveform will appear here.</div>}</div>;
+}
+function Telemetry({ label, value }: { label: string; value: string }) { return <div className="telemetry"><small>{label}</small><b>{value}</b></div>; }
+function Metric({ name, value }: { name: string; value: string }) { return <div className="metric"><small>{name}</small><b>{value}</b></div>; }
+function Macro({ label, value, min, max, step, display, onChange }: { label: string; value: number; min: number; max: number; step: number; display: string; onChange: (value: number) => void }) { return <label className="macro"><span><b>{label}</b><code>{display}</code></span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}/></label>; }
