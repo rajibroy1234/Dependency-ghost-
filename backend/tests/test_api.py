@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.database import Base, get_db
+from app.main import _allowed_origins
 from app.routes.auth import router as auth_router
 from app.routes.pipeline import router as pipeline_router
 from app.routes.projects import router as projects_router
@@ -49,6 +50,13 @@ def register(client: TestClient, email="owner@example.com") -> dict:
 
 def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_native_capacitor_origins_are_allowed_even_with_custom_cors_origins(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://example.com")
+
+    assert "https://localhost" in _allowed_origins()
+    assert "capacitor://localhost" in _allowed_origins()
 
 
 def test_auth_register_login_me_refresh_and_token_type(client):

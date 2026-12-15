@@ -15,7 +15,11 @@ from app.routes.pipeline import router as pipeline_router
 
 def _allowed_origins() -> list[str]:
     configured = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,capacitor://localhost,http://localhost")
-    return [origin.strip() for origin in configured.split(",") if origin.strip()]
+    origins = [origin.strip() for origin in configured.split(",") if origin.strip()]
+    for native_origin in ("https://localhost", "capacitor://localhost"):
+        if native_origin not in origins:
+            origins.append(native_origin)
+    return origins
 
 
 @asynccontextmanager
