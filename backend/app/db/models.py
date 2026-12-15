@@ -14,7 +14,7 @@ def _now() -> datetime:
 
 
 class User(Base):
-    __tablename__ = "users"
+    __tablename__ = "ghost_canvas_users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -25,21 +25,21 @@ class User(Base):
 
 
 class RefreshToken(Base):
-    __tablename__ = "refresh_tokens"
+    __tablename__ = "ghost_canvas_refresh_tokens"
 
     # Only a cryptographic digest is persisted; raw bearer tokens are never stored.
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("ghost_canvas_users.id", ondelete="CASCADE"), index=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
 
 class Project(Base):
-    __tablename__ = "projects"
+    __tablename__ = "ghost_canvas_projects"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("ghost_canvas_users.id", ondelete="CASCADE"), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
     owner: Mapped[User] = relationship(back_populates="projects")
@@ -48,10 +48,10 @@ class Project(Base):
 
 
 class Photo(Base):
-    __tablename__ = "photos"
+    __tablename__ = "ghost_canvas_photos"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(ForeignKey("ghost_canvas_projects.id", ondelete="CASCADE"), index=True, nullable=False)
     storage_name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     media_type: Mapped[str] = mapped_column(String(30), nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -60,10 +60,10 @@ class Photo(Base):
 
 
 class Job(Base):
-    __tablename__ = "jobs"
+    __tablename__ = "ghost_canvas_jobs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(ForeignKey("ghost_canvas_projects.id", ondelete="CASCADE"), index=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(Text)
