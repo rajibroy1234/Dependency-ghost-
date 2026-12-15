@@ -1,49 +1,33 @@
-# Ghost Canvas — Photo-to-Hand-Drawn Asset Studio
+# Ghost Lab — Physics Playground
 
-Ghost Canvas turns a photo into hand-drawn vector paths and ready-to-use assets. The React/TypeScript client processes images locally with HTML Canvas 2D and classical JavaScript algorithms; image processing does not call an external AI service.
+A browser-based interactive fluid and soft-body sandbox with a dark, Linear-inspired studio interface. The simulation runs locally in Canvas 2D using ES modules; the fluid solver uses Float32Array buffers and a fixed 1/60 s timestep. The frontend has no additional runtime dependency beyond the repository's existing React and icon packages.
 
-## What the studio does
+## Explore
 
-- Upload a raster image or try one of the included cup, doodle, and geometric-object samples. Images are resized to a maximum dimension of 600 pixels before processing.
-- Inspect Original, Cel Colors, XDoG Ink, Filled Paths, and Final Art pipeline stages.
-- Use edge-preserving bilateral denoising before XDoG ink extraction. A five-color RGB palette creates flat cel-shading, composited under crisp dark ink lines.
-- Marching Squares traces closed boundaries from the ink mask; Ramer–Douglas–Peucker then simplifies the contours before filled SVG and game-collider export.
-- Tune ink sensitivity and vector detail with debounced previews. Toggle a subtle procedural paper texture and review ink-pixel / vector-point statistics.
-- Export filled SVG, copy draw-on CSS, download a four-frame line-boil sprite sheet, export a normalized convex-polygon hitbox as JSON, and record a stroke-by-stroke WebM animation.
-- Preview the sprite animation at 8 FPS with a dashed collider overlay.
+- **Fluid emitter:** click or drag in the viewport to inject dye and momentum.
+- **Force stir:** push the velocity field and nudge nearby soft-body nodes.
+- **Soft bodies:** spawn pressurized jelly circles, spring-lattice blocks, and cloth curtains from the tool list.
+- **Physics controls:** tune gravity, viscosity, stiffness, and simulation time scale; pause, resume, or advance a frame.
+- **Debug overlays:** show the velocity vector field and soft-body constraint nodes.
+- **Presets:** Fluid study, Wind tunnel, Lava lamp, and Dam break.
+- **Live telemetry:** monitor frame rate, step time, constraint count, and grid cells.
 
-The front end retains the existing account login and registration flow. Authentication still requires the configured FastAPI API server. Once signed in, image processing and asset exports run in the browser on the current device.
+Keyboard shortcuts: `Space` toggles pause, `E` selects the fluid emitter, `S` selects force stir, `B` selects the soft-body tool, and `R` resets to Fluid study.
 
-## Requirements
+## Run locally
 
-- Node.js 22+ and pnpm 11.25.0 (pinned in `package.json`)
-- Python 3.10+ only when running the existing authentication API
+Requirements: Node.js 22+ and pnpm 11.25.0.
 
-## Run the authentication API
-
-```bash
-python3 -m venv backend/.venv
-backend/.venv/bin/pip install -r backend/requirements-api.txt
-cp .env.example .env
-# Set JWT_SECRET to a long random value before using real accounts.
-set -a; . ./.env; set +a
-backend/.venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
-```
-
-## Run the frontend
-
-```bash
+```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-For a hosted frontend or Android build, set `VITE_API_BASE_URL` to the authentication API origin (for example `https://api.example.com`, without `/api`). A native Android WebView cannot reach the API through a relative `/api` path. See [ANDROID_DEVICE_TEST_GUIDE.md](ANDROID_DEVICE_TEST_GUIDE.md) for device testing.
+## Verify
 
-## Tests and build
-
-```bash
+```sh
 pnpm test
 pnpm build
 ```
 
-The Node test suite covers the sketch image pipeline and exports as well as the repository's existing utility tests.
+The existing FastAPI authentication service and Android wrapper remain in the repository, but the new physics playground frontend does not require authentication or a backend server.

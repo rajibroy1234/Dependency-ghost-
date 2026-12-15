@@ -1,115 +1,114 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { ArrowDownToLine, Box, Check, Code2, Copy, FileImage, ImagePlus, LogOut, Play, RotateCcw, Upload, WandSparkles, X } from 'lucide-react';
-import { api, ApiError, tokenStore } from './lib/api';
-import type { User } from './lib/api';
-import { createIllustration, type Illustration } from './engine/npr';
-import type { Point } from './engine/tracer';
-import { traceFilledContours } from './engine/marchingSquares';
-import { simplifyPaths } from './engine/simplify';
-import { drawCss, drawPaths, downloadText, exportHitbox, exportSpriteSheet, filledSvgDocument, recordWebM } from './engine/exporters';
+import { Activity, Box, ChevronDown, CircleHelp, Command, Expand, Eye, Grid2X2, Layers2, Minus, Pause, Play, Plus, RotateCcw, Settings2, SlidersHorizontal, Sparkles, StepForward, Wind, X } from 'lucide-react';
+import { FluidGrid } from './FluidGrid';
 
-type Stage = 'original' | 'posterized' | 'ink' | 'vectors' | 'final';
-type Product = { width: number; height: number; original: ImageData; art: Illustration; paths: Point[][]; simplified: Point[][] };
-type Photo = { url: string; name: string };
-const SAMPLES = [{ name: 'Cup', src: '/samples/cup.svg' }, { name: 'Notebook doodle', src: '/samples/doodle.svg' }, { name: 'Object icon', src: '/samples/object.svg' }];
+type Tool = 'emit' | 'stir' | 'obstacle' | 'body';
+type Body = { kind: 'jelly' | 'box' | 'cloth'; nodes: { x: number; y: number; px: number; py: number }[]; links: [number, number, number][]; color: string; pressure: number; area: number; };
+type Settings = { gravity: number; viscosity: number; stiffness: number; timeScale: number; vectors: boolean; wireframe: boolean; paused: boolean; tool: Tool; preset: string; };
+const COLORS = ['#a78bfa', '#6ee7b7', '#fb923c', '#60a5fa', '#f472b6'];
+const initialSettings: Settings = { gravity: 0, viscosity: 18, stiffness: 78, timeScale: 1, vectors: false, wireframe: true, paused: false, tool: 'emit', preset: 'Fluid study' };
+
+function makeBody(x: number, y: number, kind: Body['kind'], color = COLORS[Math.floor(Math.random() * COLORS.length)]!) : Body {
+  const nodes: Body['nodes'] = [], links: Body['links'] = [];
+  if (kind === 'jelly') {
+    const n = 18, r = 36 + Math.random() * 8;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; nodes.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, px: x + Math.cos(a) * r, py: y + Math.sin(a) * r }); links.push([i, (i + 1) % n, 2 * r * Math.sin(Math.PI / n)]); }
+    for (let i = 0; i < n; i++) links.push([i, (i + 2) % n, 2 * r * Math.sin(2 * Math.PI / n)]);
+    return { kind, nodes, links, color, pressure: .0012, area: Math.PI * r * r };
+  }
+  if (kind === 'cloth') {
+    const cols = 8, rows = 6, gap = 14;
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) nodes.push({ x: x + (col - cols / 2) * gap, y: y + row * gap, px: x + (col - cols / 2) * gap, py: y + row * gap });
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) { const i = row * cols + col; if (col < cols - 1) links.push([i, i + 1, gap]); if (row < rows - 1) links.push([i, i + cols, gap]); if (col < cols - 1 && row < rows - 1) links.push([i, i + cols + 1, gap * 1.414]); }
+    nodes[0]!.px -= .1; nodes[cols - 1]!.px += .1;
+    return { kind, nodes, links, color, pressure: 0, area: 0 };
+  }
+  const s = 56, half = s / 2;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) nodes.push({ x: x + col * s / 3 - half, y: y + row * s / 3 - half, px: x + col * s / 3 - half, py: y + row * s / 3 - half });
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) { const i = row * 4 + col; if (col < 3) links.push([i, i + 1, s / 3]); if (row < 3) links.push([i, i + 4, s / 3]); }
+  return { kind, nodes, links, color, pressure: 0, area: 0 };
+}
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [authBusy, setAuthBusy] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [product, setProduct] = useState<Product | null>(null);
-  const [stage, setStage] = useState<Stage>('final');
-  const [threshold, setThreshold] = useState(48);
-  const [epsilon, setEpsilon] = useState(2.5);
-  const [paper, setPaper] = useState(true);
-  const [tab, setTab] = useState<'svg' | 'game' | 'animation'>('svg');
-  const [copied, setCopied] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const spriteRef = useRef<HTMLCanvasElement>(null);
-  const currentBlobUrl = useRef<string | null>(null);
-
-  const notify = useCallback((message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3000); }, []);
+  const canvasRef = useRef<HTMLCanvasElement>(null), fluidRef = useRef(new FluidGrid()), bodiesRef = useRef<Body[]>([]), settingsRef = useRef(initialSettings), pointerRef = useRef<{ x: number; y: number; down: boolean; lastX: number; lastY: number } | null>(null);
+  const [settings, setSettings] = useState(initialSettings), [fps, setFps] = useState(60), [stepMs, setStepMs] = useState(2.4), [bodyCount, setBodyCount] = useState(0), [activeSection, setActiveSection] = useState('Sandbox'), [telemetry, setTelemetry] = useState(true), [showHelp, setShowHelp] = useState(false);
+  const patch = useCallback((updates: Partial<Settings>) => setSettings(prev => { const next = { ...prev, ...updates }; settingsRef.current = next; return next; }), []);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
   useEffect(() => {
-    if (!tokenStore.access) return;
-    setLoading(true);
-    api.me().then(setUser).catch(err => { if (err instanceof ApiError && err.status === 401) tokenStore.clear(); setError(err instanceof Error ? err.message : 'Could not validate your session.'); }).finally(() => setLoading(false));
-  }, []);
-  useEffect(() => () => { if (currentBlobUrl.current) URL.revokeObjectURL(currentBlobUrl.current); }, []);
-  const acceptAuth = (auth: { access_token: string; refresh_token: string; user: User }) => { tokenStore.save(auth.access_token, auth.refresh_token); setUser(auth.user); setError(''); };
-  const authSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); setAuthBusy(true); setError(''); const form = new FormData(e.currentTarget);
-    try { const email = String(form.get('email')), password = String(form.get('password')); const auth = authMode === 'register' ? await api.register({ name: String(form.get('name')), email, password }) : await api.login({ email, password }); acceptAuth(auth); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Authentication failed.'); } finally { setAuthBusy(false); }
-  };
-  const loadPhoto = useCallback((url: string, name: string) => { setPhoto({ url, name }); setProduct(null); setError(''); setStage('final'); }, []);
-  const addFiles = (files: FileList | null) => {
-    const file = files?.[0]; if (!file) return;
-    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') { setError('Choose a raster image (PNG, JPG, WebP, or similar).'); return; }
-    if (file.size > 20 * 1024 * 1024) { setError('Image must be 20 MiB or smaller.'); return; }
-    if (currentBlobUrl.current) URL.revokeObjectURL(currentBlobUrl.current);
-    currentBlobUrl.current = URL.createObjectURL(file); loadPhoto(currentBlobUrl.current, file.name);
-  };
-  useEffect(() => {
-    if (!photo) return;
-    let cancelled = false; const timer = window.setTimeout(async () => {
-      setProcessing(true);
-      try {
-        const image = new Image(); image.src = photo.url; await image.decode();
-        const ratio = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
-        const width = Math.max(1, Math.round(image.naturalWidth * ratio)), height = Math.max(1, Math.round(image.naturalHeight * ratio));
-        const offscreen = document.createElement('canvas'); offscreen.width = width; offscreen.height = height;
-        const ctx = offscreen.getContext('2d', { willReadFrequently: true }); if (!ctx) throw new Error('Canvas is not available in this browser.');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height); ctx.drawImage(image, 0, 0, width, height);
-        const original = ctx.getImageData(0, 0, width, height), art = createIllustration(original.data, width, height, threshold, 5);
-        const paths = traceFilledContours(art.inkMask, width, height, 9), simplified = simplifyPaths(paths, epsilon).filter(path => path.length >= 3);
-        if (!cancelled) setProduct({ width, height, original, art, paths, simplified });
-      } catch (err) { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not process this image.'); }
-      finally { if (!cancelled) setProcessing(false); }
-    }, 90);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [photo, threshold, epsilon]);
-  useEffect(() => {
-    const canvas = canvasRef.current; if (!canvas || !product) return;
+    const canvas = canvasRef.current; if (!canvas) return;
     const ctx = canvas.getContext('2d'); if (!ctx) return;
-    const w = canvas.width, h = canvas.height, scale = Math.min((w - 54) / product.width, (h - 60) / product.height), x = (w - product.width * scale) / 2, y = (h - product.height * scale) / 2;
-    ctx.clearRect(0, 0, w, h); ctx.fillStyle = paper ? '#f4f1e9' : '#111216'; ctx.fillRect(0, 0, w, h);
-    if (paper) { ctx.fillStyle = '#d5d0c4'; for (let i=0;i<1900;i++){const px=(i*73%w),py=(i*151%h);ctx.fillRect(px,py,1,1);} }
-    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-    const drawRaster=(pixels:Uint8ClampedArray)=>{const off=document.createElement('canvas');off.width=product.width;off.height=product.height;off.getContext('2d')!.putImageData(new ImageData(pixels,product.width,product.height),0,0);ctx.drawImage(off,0,0);};
-    if (stage === 'original') { const off = document.createElement('canvas'); off.width=product.width;off.height=product.height;off.getContext('2d')!.putImageData(product.original,0,0);ctx.drawImage(off,0,0); }
-    else if (stage === 'posterized') drawRaster(product.art.posterized);
-    else if (stage === 'ink') drawRaster(product.art.ink);
-    else if (stage === 'vectors') { ctx.fillStyle='#f4f1e9';ctx.fillRect(0,0,product.width,product.height);ctx.fillStyle='#17191d'; for(const path of product.simplified){if(path.length<3)continue;ctx.beginPath();ctx.moveTo(path[0]!.x,path[0]!.y);for(let i=1;i<path.length;i++)ctx.lineTo(path[i]!.x,path[i]!.y);ctx.closePath();ctx.fill('evenodd');} }
-    else drawRaster(product.art.composite);
-    ctx.restore();
-    if (paper && stage !== 'original') { ctx.save(); ctx.globalAlpha=.055; ctx.fillStyle='#514a3d'; for(let i=0;i<1900;i++)ctx.fillRect(i*73%w,i*151%h,1,1); ctx.restore(); }
-  }, [product, stage, paper]);
-  useEffect(() => {
-    const canvas = spriteRef.current; if (!canvas || !product) return;
-    let frame=0, last=0, id=0; const ctx=canvas.getContext('2d')!;
-    const draw=(now:number)=>{ if(now-last>=125){last=now;frame=(frame+1)%4;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#f4f1e9';ctx.fillRect(0,0,canvas.width,canvas.height);drawPaths(ctx,product.simplified,canvas.width/product.width,canvas.height/product.height,frame?2.5:0,frame+7); const hit=exportHitbox(product.simplified,product.width,product.height);const pts=(JSON.parse(hit) as {points:{x:number;y:number}[]}).points; if(pts.length>1){ctx.save();ctx.scale(canvas.width,canvas.height);ctx.beginPath();ctx.setLineDash([.008,.006]);ctx.strokeStyle='#e04f57';ctx.lineWidth=.004;ctx.moveTo(pts[0]!.x,pts[0]!.y);pts.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.stroke();ctx.restore();}} id=requestAnimationFrame(draw);}; id=requestAnimationFrame(draw);return()=>cancelAnimationFrame(id);
-  }, [product]);
-  const exportSvg = () => { if (!product) return; downloadText(filledSvgDocument(product.simplified, product.width, product.height), 'hand-drawn-filled-vector.svg', 'image/svg+xml'); };
-  const exportPng = () => { if (!product) return; const canvas=document.createElement('canvas');canvas.width=product.width;canvas.height=product.height;const ctx=canvas.getContext('2d');if(!ctx)return;ctx.putImageData(new ImageData(product.art.composite,product.width,product.height),0,0);canvas.toBlob(blob=>{if(!blob){setError('Could not create the illustration PNG.');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='cel-shaded-ink-illustration.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);},'image/png'); };
-  const exportSprite = async () => { if (!product) return; try { const blob=await exportSpriteSheet(product.simplified,product.width,product.height); const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='line-boil-sprite-4frame.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);notify('4-frame sprite sheet downloaded.'); } catch(e){setError(e instanceof Error?e.message:'Sprite export failed.');} };
-  const exportVideo = async () => { if (!product || !canvasRef.current) return; try { const blob=await recordWebM(canvasRef.current,product.simplified,product.width,product.height); const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='sketch-draw-animation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);notify('WebM animation downloaded.'); } catch(e){setError(e instanceof Error?e.message:'Video export failed.');} };
-  const copyCss = async () => { if (!product) return; try { await navigator.clipboard.writeText(drawCss(product.simplified,product.width,product.height)); setCopied(true); notify('Draw-animation CSS copied.'); setTimeout(()=>setCopied(false),1600); } catch { setError('Clipboard access is unavailable.'); } };
-  const logout = () => { tokenStore.clear(); setUser(null); setProduct(null); setPhoto(null); setError(''); };
+    const fluid = fluidRef.current, W = fluid.width, H = fluid.height;
+    const image = ctx.createImageData(W, H), pixels = new Uint32Array(image.data.buffer), off = document.createElement('canvas'); off.width = W; off.height = H;
+    const offCtx = off.getContext('2d'); if (!offCtx) return;
+    let id = 0, previous = performance.now(), accumulator = 0, frames = 0, fpsAt = 0, lastTelemetry = 0;
+    const render = (now: number) => {
+      const rect = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) { canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr); }
+      const s = settingsRef.current, elapsed = Math.min(.04, (now - previous) / 1000); previous = now; accumulator += elapsed * s.timeScale;
+      const start = performance.now();
+      if (!s.paused) {
+        let n = 0; while (accumulator >= 1 / 60 && n < 3) { fluid.step(); stepBodies(bodiesRef.current, fluid, s); accumulator -= 1 / 60; n++; }
+      }
+      const data = image.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = (x + 1) + (W + 2) * (y + 1), d = Math.min(1, fluid.dye[i] * 1.35), p = (y * W + x) * 4;
+        data[p] = fluid.solid[i] ? 158 : 10 + d * 52; data[p + 1] = fluid.solid[i] ? 162 : 11 + d * 66; data[p + 2] = fluid.solid[i] ? 185 : 16 + d * 130; data[p + 3] = 255;
+      }
+      offCtx.putImageData(image, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#090a0e'; ctx.fillRect(0, 0, rect.width, rect.height);
+      const scale = Math.min(rect.width / W, rect.height / H), drawW = W * scale, drawH = H * scale, ox = (rect.width - drawW) / 2, oy = (rect.height - drawH) / 2;
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(off, ox, oy, drawW, drawH);
+      ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, drawW, drawH); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x += 8) { ctx.beginPath(); ctx.moveTo(ox + x * scale, oy); ctx.lineTo(ox + x * scale, oy + drawH); ctx.stroke(); }
+      for (let y = 0; y <= H; y += 8) { ctx.beginPath(); ctx.moveTo(ox, oy + y * scale); ctx.lineTo(ox + drawW, oy + y * scale); ctx.stroke(); }
+      if (s.vectors) { ctx.strokeStyle = 'rgba(183,191,255,.43)'; ctx.lineWidth = .8; for (let y = 4; y < H; y += 6) for (let x = 4; x < W; x += 6) { const [u, v] = fluid.sample(x / W, y / H), x1 = ox + x * scale, y1 = oy + y * scale; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + Math.max(-9, Math.min(9, u * .07)), y1 + Math.max(-9, Math.min(9, v * .07))); ctx.stroke(); ctx.fillStyle = '#c4c8ff'; ctx.fillRect(x1 - 1, y1 - 1, 2, 2); } }
+      for (const b of bodiesRef.current) drawBody(ctx, b, ox, oy, scale, s.wireframe);
+      ctx.restore();
+      frames++; if (now - fpsAt > 500) { setFps(Math.round(frames * 1000 / Math.max(1, now - fpsAt)) || 60); frames = 0; fpsAt = now; }
+      if (now - lastTelemetry > 400) { setStepMs(Math.max(.1, performance.now() - start)); setBodyCount(bodiesRef.current.reduce((a, b) => a + b.links.length, 0)); lastTelemetry = now; }
+      id = requestAnimationFrame(render);
+    };
+    id = requestAnimationFrame(render); return () => cancelAnimationFrame(id);
+  }, []);
+  const point = (e: React.PointerEvent<HTMLCanvasElement>) => { const r = e.currentTarget.getBoundingClientRect(), scale = Math.min(r.width / 112, r.height / 64), ox = (r.width - 112 * scale) / 2, oy = (r.height - 64 * scale) / 2; return { x: (e.clientX - r.left - ox) / (112 * scale), y: (e.clientY - r.top - oy) / (64 * scale) }; };
+  const pointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => { e.currentTarget.setPointerCapture(e.pointerId); const p = point(e), s = settingsRef.current; pointerRef.current = { ...p, down: true, lastX: p.x, lastY: p.y }; if (s.tool === 'body') bodiesRef.current.push(makeBody(p.x * 112, p.y * 64, 'jelly')); else if (s.tool === 'obstacle') fluidRef.current.paintObstacle(p.x, p.y, e.button === 2); else fluidRef.current.inject(p.x, p.y, .4, -.4, s.tool === 'stir' ? .02 : .7); };
+  const pointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => { const p = point(e), s = settingsRef.current, prev = pointerRef.current; if (!prev?.down) return; if (s.tool === 'obstacle') { fluidRef.current.paintObstacle(p.x, p.y, e.buttons === 2); pointerRef.current = { ...prev, lastX: p.x, lastY: p.y }; return; } const dx = (p.x - prev.lastX) * 800, dy = (p.y - prev.lastY) * 800; fluidRef.current.inject(p.x, p.y, dx, dy, s.tool === 'stir' ? .015 : .18); for (const b of bodiesRef.current) for (const node of b.nodes) { const d = Math.hypot(node.x - p.x * 112, node.y - p.y * 64); if (d < 45 && s.tool === 'stir') { node.x += dx * .002; node.y += dy * .002; } } pointerRef.current = { ...prev, lastX: p.x, lastY: p.y }; };
+  const pointerUp = () => { if (pointerRef.current) pointerRef.current.down = false; };
+  const preset = (name: string) => { fluidRef.current.clear(); bodiesRef.current = []; patch({ preset: name, paused: false }); if (name === 'Wind tunnel') { for (let y = .2; y < .85; y += .12) fluidRef.current.inject(.16, y, 12, 0, .45); } else if (name === 'Lava lamp') { for (let i = 0; i < 5; i++) fluidRef.current.inject(.3 + Math.random() * .4, .7, (Math.random() - .5) * 3, -8, .8); } else if (name === 'Dam break') { for (let y = .35; y < .78; y += .035) for (let x = .12; x < .37; x += .035) fluidRef.current.inject(x, y, .7, 0, .28); } else { for (let i = 0; i < 7; i++) fluidRef.current.inject(.3 + Math.random() * .4, .35 + Math.random() * .3, (Math.random() - .5) * 4, (Math.random() - .5) * 4, .65); } };
+  const addBody = (kind: Body['kind']) => bodiesRef.current.push(makeBody(56 + Math.random() * 90, 55 + Math.random() * 35, kind));
+  const tools: { id: Tool; label: string; icon: typeof Wind; hint: string }[] = [{ id: 'emit', label: 'Fluid emitter', icon: Wind, hint: 'E' }, { id: 'stir', label: 'Force stir', icon: Activity, hint: 'S' }, { id: 'obstacle', label: 'Wall painter', icon: Layers2, hint: 'W' }, { id: 'body', label: 'Soft body', icon: Box, hint: 'B' }];
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.code === 'Space') { e.preventDefault(); patch({ paused: !settingsRef.current.paused }); } if (e.key.toLowerCase() === 'e') patch({ tool: 'emit' }); if (e.key.toLowerCase() === 's') patch({ tool: 'stir' }); if (e.key.toLowerCase() === 'b') patch({ tool: 'body' }); if (e.key.toLowerCase() === 'r') preset('Fluid study'); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [patch]);
+  return <div className="app-shell">
+    <aside className="sidebar"><div className="workspace-switch"><span className="workspace-avatar"><Box size={16}/></span><span className="workspace-name"><b>Ghost Lab</b><small>Personal workspace</small></span><ChevronDown size={14}/></div><button className="search-trigger" onClick={() => setShowHelp(true)}><Command size={14}/><span>Search anything...</span><kbd>⌘ K</kbd></button>
+      <div className="side-section"><small>WORKSPACE</small>{[['Sandbox', Sparkles], ['Experiments', Layers2], ['Templates', Grid2X2], ['Activity', Activity]].map(([label, Icon]) => <button key={String(label)} className={`side-link ${activeSection === label ? 'selected' : ''}`} onClick={() => setActiveSection(String(label))}><Icon size={15}/>{String(label)}{label === 'Experiments' && <span className="side-count">4</span>}</button>)}</div>
+      <div className="side-section sample-side"><small>QUICK START</small>{['Fluid study', 'Wind tunnel', 'Lava lamp', 'Dam break'].map((p, i) => <button key={p} className={`side-link ${settings.preset === p ? 'selected' : ''}`} onClick={() => preset(p)}><span className={`preset-dot p${i}`}/><span className="truncate">{p}</span></button>)}</div>
+      <div className="side-bottom"><button className="side-link" onClick={() => setShowHelp(true)}><CircleHelp size={15}/>Help & shortcuts</button><div className="profile"><span className="profile-avatar">RR</span><span><b>Rajib Roy</b><small>Free workspace</small></span><Settings2 size={15}/></div></div>
+    </aside>
+    <main className="main-area"><header className="topbar"><div className="breadcrumbs"><span>Ghost Lab</span><span>/</span><b>{settings.preset}</b><ChevronDown size={12}/></div><div className="topbar-actions"><span className="save-status"><i/> All changes saved</span><button className="icon-button" aria-label="Help" onClick={() => setShowHelp(true)}><CircleHelp size={15}/></button><span className="avatar-mini">RR</span></div></header>
+      <section className="studio-page"><div className="studio-head"><div><div className="back-link"><span className="eyebrow-dot"/> PHYSICS PLAYGROUND <span className="slash">/</span> INTERACTIVE STUDY</div><div className="studio-title"><h1>{settings.preset}</h1><span className="status ready"><i/> Live</span></div><p>Play with fluid, soft bodies, and the forces that connect them.</p></div><div className="studio-tools"><button className="button-quiet" onClick={() => setTelemetry(v => !v)}><Activity size={13}/> Telemetry</button><button className="button-quiet" onClick={() => {fluidRef.current.clear(); bodiesRef.current = [];}}><RotateCcw size={13}/> Reset</button><button className="button-primary" onClick={() => patch({ paused: !settings.paused })}>{settings.paused ? <Play size={13}/> : <Pause size={13}/>} {settings.paused ? 'Resume' : 'Pause'}</button></div></div>
+      <div className="editor-grid"><section className="editor-panel scene-tree"><div className="panel-title">TOOLS <button aria-label="Tool settings"><Plus size={13}/></button></div>{tools.map(t => <button key={t.id} className={`tree-row ${settings.tool === t.id ? 'selected' : ''}`} onClick={() => patch({ tool: t.id })}><t.icon size={14}/><span>{t.label}</span><kbd>{t.hint}</kbd></button>)}<div className="tree-divider"/><div className="panel-title">SOFT BODIES <button aria-label="Add soft body" onClick={() => addBody('jelly')}><Plus size={13}/></button></div>{[['Jelly blob', 'jelly'], ['Spring lattice', 'box'], ['Cloth curtain', 'cloth']].map(([name, kind], i) => <button key={kind} className="tree-row child" onClick={() => bodiesRef.current.push(makeBody(90 + Math.random() * 70, 55, kind as Body['kind'], COLORS[i]!))}><span className={`body-dot b${i}`}/><span>{name}</span><Eye size={12} className="visible-eye"/></button>)}<div className="tree-foot"><i/> Physics engine ready</div></section>
+        <div className="viewport-shell"><div className="viewport-toolbar"><span><Sparkles size={13}/> FLUID SIMULATION <span className="viewport-muted">· 112 × 64 GRID</span></span><div><button onClick={() => patch({ vectors: !settings.vectors })} className={settings.vectors ? 'tool-on' : ''}><Activity size={13}/> VECTORS</button><button onClick={() => patch({ wireframe: !settings.wireframe })} className={settings.wireframe ? 'tool-on' : ''}><Grid2X2 size={13}/> WIREFRAME</button></div></div><div className="viewport-overlay"><span>DRAG TO {settings.tool === 'body' ? 'SPAWN A JELLY' : settings.tool === 'stir' ? 'STIR THE FLOW' : settings.tool === 'obstacle' ? 'PAINT WALLS · RIGHT-CLICK TO ERASE' : 'EMIT FLUID'}</span><span>60 FPS TARGET</span></div><div className="scene-viewport"><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()}/></div><div className="viewport-actions"><button aria-label="Zoom out"><Minus size={13}/></button><button aria-label="Zoom in"><Plus size={13}/></button><button aria-label="Fit viewport"><Expand size={13}/></button></div><div className="viewport-coords"><span>WORLD SPACE <span className="coord-dim">· X 0.00 &nbsp; Y 0.00</span></span><span>FIXED TIMESTEP &nbsp; 1/60 S</span></div></div>
+        <aside className="inspector"><div className="editor-panel inspector-main"><div className="panel-title">INSPECTOR <button aria-label="Inspector settings"><SlidersHorizontal size={13}/></button></div><div className="inspector-object"><span className="object-icon"><Wind size={15}/></span><span><b>Fluid simulation</b><small>Stable fluids · Eulerian 2D</small></span></div><div className="property-group"><div className="property-heading">ENVIRONMENT <button onClick={() => patch({ gravity: settings.gravity === 0 ? 320 : 0 })}>Reset</button></div><label className="setting-row"><span>Gravity</span><span className="range-with-value"><input type="range" min="0" max="900" step="10" value={settings.gravity} onChange={e => patch({ gravity: +e.target.value })}/><b>{settings.gravity}</b></span></label><label className="setting-row"><span>Viscosity</span><span className="range-with-value"><input type="range" min="1" max="100" value={settings.viscosity} onChange={e => {const n = +e.target.value; patch({ viscosity: n }); fluidRef.current.viscosity = n / 1000000;}}/><b>{(settings.viscosity / 1000).toFixed(3)}</b></span></label><label className="setting-row"><span>Stiffness</span><span className="range-with-value"><input type="range" min="10" max="100" value={settings.stiffness} onChange={e => patch({ stiffness: +e.target.value })}/><b>{settings.stiffness}%</b></span></label><label className="setting-row"><span>Time scale</span><span className="range-with-value"><input type="range" min="25" max="150" step="5" value={settings.timeScale * 100} onChange={e => patch({ timeScale: +e.target.value / 100 })}/><b>{settings.timeScale.toFixed(2)}×</b></span></label></div><div className="property-group preset-group"><div className="property-heading">SIMULATION</div><label className="select-label"><select value={settings.preset} onChange={e => preset(e.target.value)}>{['Fluid study', 'Wind tunnel', 'Lava lamp', 'Dam break'].map(x => <option key={x}>{x}</option>)}</select><ChevronDown size={13}/></label><div className="sim-actions"><button onClick={() => patch({ paused: !settings.paused })}>{settings.paused ? <Play size={12}/> : <Pause size={12}/>} {settings.paused ? 'Resume' : 'Pause'}</button><button onClick={() => {patch({ paused: true}); fluidRef.current.step();}}><StepForward size={12}/> Step frame</button></div></div></div>
+          {telemetry && <div className="editor-panel telemetry"><div className="panel-title">LIVE TELEMETRY <span className="live-pulse"/></div><div className="telemetry-grid"><div><b>{fps}</b><small>FPS</small></div><div><b>{stepMs.toFixed(1)}<em>ms</em></b><small>STEP TIME</small></div><div><b>{bodyCount}</b><small>CONSTRAINTS</small></div><div><b>{(fluidRef.current.width * fluidRef.current.height).toLocaleString()}</b><small>CELLS</small></div></div><div className="perf-track"><span style={{ width: `${Math.min(100, stepMs / 16.67 * 100)}%` }}/></div></div>}
+          <div className="inspector-note"><Sparkles size={12}/> <span>Drag on the canvas to interact with the simulation.</span></div></aside>
+        <section className="timeline-panel"><div className="timeline-top"><div className="timeline-label"><span>SIMULATION</span><small>FIXED TIMESTEP · 60 Hz</small></div><div className="transport-controls"><button onClick={() => {fluidRef.current.clear(); bodiesRef.current=[];}} aria-label="Restart"><RotateCcw size={12}/></button><button className="transport-play" onClick={() => patch({ paused: !settings.paused })} aria-label="Play or pause">{settings.paused ? <Play size={12}/> : <Pause size={12}/>}</button><button onClick={() => {patch({ paused: true }); fluidRef.current.step();}} aria-label="Step forward"><StepForward size={12}/></button></div><div className="timeline-actions"><span>{settings.paused ? 'PAUSED' : 'RUNNING'}</span><button onClick={() => patch({ timeScale: 1 })}>1×</button></div></div><div className="timeline-body"><div className="track-label"><span className="track-color"/><b>Fluid + bodies</b><small>{bodiesRef.current.length} objects · local</small></div><div className="track-canvas"><div className="ruler"><span>00:00</span><span>00:02</span><span>00:04</span><span>00:06</span><span>00:08</span><span>00:10</span></div><div className="track-line"><i className="keyframe"/><i className="keyframe second"/><i className="keyframe third"/><i className="playhead"/></div></div></div></section></div><div className="studio-disclaimer"><Sparkles size={12}/> Simulations run locally in your browser. No data leaves your device.</div></section>
+    </main>{showHelp && <div className="modal-backdrop" onClick={() => setShowHelp(false)}><div className="command-modal" onClick={e => e.stopPropagation()}><div className="command-search"><Command size={15}/><input autoFocus placeholder="Search tools, settings, and shortcuts..." onKeyDown={e => e.key === 'Escape' && setShowHelp(false)}/><button onClick={() => setShowHelp(false)}><X size={15}/></button></div><div className="command-items"><small>QUICK ACTIONS</small>{tools.map(t => <button key={t.id} onClick={() => {patch({ tool: t.id }); setShowHelp(false);}}><t.icon size={15}/>{t.label}<kbd>{t.hint}</kbd></button>)}<button onClick={() => {patch({ paused: !settings.paused }); setShowHelp(false);}}><Pause size={15}/>Play / pause simulation<kbd>Space</kbd></button><button onClick={() => {preset('Fluid study'); setShowHelp(false);}}><RotateCcw size={15}/>Reset simulation<kbd>R</kbd></button></div><div className="command-foot"><span>GHOST LAB · PHYSICS PLAYGROUND</span><span>ESC TO CLOSE</span></div></div></div>}
+  </div>;
+}
 
-  if (!user) return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span className="brand-glyph"><Box size={19}/></span><div><b>GHOST CANVAS</b><small>RECONSTRUCTION STUDIO</small></div></div><h1>{loading ? 'Checking your session' : authMode === 'login' ? 'Welcome back' : 'Create your account'}</h1><p>Sign in to manage projects and reconstruct your photo sets.</p>{error && <div className="error-banner" role="alert">{error}</div>}{loading ? <span className="loading-copy">Validating your session…</span> : <form onSubmit={authSubmit} className="auth-form">{authMode === 'register' && <label>Name<input name="name" autoComplete="name" required/></label>}<label>Email<input name="email" type="email" autoComplete="email" required/></label><label>Password<input name="password" type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required minLength={8}/></label><button className="button-primary" disabled={authBusy}>{authBusy ? 'Signing in…' : authMode === 'login' ? 'Sign in' : 'Create account'}</button></form>}<button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }}>{authMode === 'login' ? 'Need an account? Register' : 'Already registered? Sign in'}</button><small className="auth-foot">Connects to the configured reconstruction server. No demo account is provided.</small></section></main>;
-
-  return <div className="app-shell"><aside className="sidebar"><div className="brand"><span className="brand-glyph"><Box size={17}/></span><span><b>GHOST CANVAS</b><small>SKETCH ASSET STUDIO</small></span></div><div className="side-section"><small>STUDIO</small><button className="side-link selected" onClick={()=>fileRef.current?.click()}><ImagePlus size={15}/> New sketch</button><button className="side-link" onClick={()=>{setPhoto(null);setProduct(null);setError('');}}><RotateCcw size={15}/> Reset canvas</button></div><div className="side-section sample-side"><small>TRY A SAMPLE</small>{SAMPLES.map(s=><button key={s.src} className="side-link" onClick={()=>loadPhoto(s.src,s.name)}><span className="project-dot"/><span className="truncate">{s.name}</span></button>)}</div><div className="side-bottom"><div className="profile"><span className="profile-avatar">{user.name.split(/\s+/).map(n=>n[0]).slice(0,2).join('').toUpperCase()}</span><span><b>{user.name}</b><small>{user.email}</small></span></div><button className="side-link" onClick={logout}><LogOut size={15}/> Sign out</button></div></aside>
-    <main className="main-area"><header className="topbar"><div className="breadcrumbs"><span>Workspace</span><span>/</span><b>Hand-drawn studio</b></div><span className="server-indicator local-indicator"><i/> Local processing</span></header>{error&&<div className="error-banner inline-error" role="alert">{error}<button onClick={()=>setError('')}><X size={14}/></button></div>}
-      <section className="sketch-studio"><div className="sketch-heading"><div><div className="eyebrow"><i className="eyebrow-dot"/> PHOTO-TO-HAND-DRAWN ASSET STUDIO</div><h1>{photo?.name ?? 'Turn a photo into a sketch asset'}</h1><p>Create polished comic-style art with cel-shaded color, XDoG ink, filled SVG paths, game sprites, and draw-on animations.</p></div><div className="sketch-heading-actions"><input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" onChange={e=>addFiles(e.target.files)}/><button className="button-primary" onClick={()=>fileRef.current?.click()}><Upload size={14}/> Upload image</button></div></div>
-      {!photo ? <div className="welcome-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files);}} onClick={()=>fileRef.current?.click()} role="button" tabIndex={0}><span className="upload-icon"><ImagePlus size={19}/></span><b>Drop an image here or browse files</b><small>PNG, JPG, WebP and other raster images · up to 20 MiB</small><div className="sample-buttons">{SAMPLES.map(s=><button key={s.src} className="button-quiet" onClick={e=>{e.stopPropagation();loadPhoto(s.src,s.name);}}>Try {s.name}</button>)}</div></div> : <div className="studio-layout"><aside className="studio-controls"><div className="control-title">IMAGE PIPELINE</div><label className="field-label">INK SENSITIVITY <b>{threshold}</b></label><input className="range-control" type="range" min="0" max="100" value={threshold} onChange={e=>setThreshold(Number(e.target.value))}/><small className="control-help">Higher sensitivity reveals finer XDoG ink detail; bilateral filtering suppresses grain.</small><label className="field-label">VECTOR DETAIL <b>{epsilon.toFixed(1)} px</b></label><input className="range-control" type="range" min="0.5" max="8" step="0.5" value={epsilon} onChange={e=>setEpsilon(Number(e.target.value))}/><small className="control-help">RDP simplification reduces jagged points.</small><button className={`toggle-row ${paper?'enabled':''}`} onClick={()=>setPaper(v=>!v)}><span className="toggle-indicator"/> Paper texture <small>{paper?'ON':'OFF'}</small></button><div className="stats-card"><span>INK PIXELS</span><b>{product?.art.inkPixels.toLocaleString() ?? '—'}</b><span>VECTOR POINTS</span><b>{product?.paths.flat().length.toLocaleString() ?? '—'} → {product?.simplified.flat().length.toLocaleString() ?? '—'}</b><small>{product ? `${Math.max(0,100*(1-product.simplified.flat().length/Math.max(1,product.paths.flat().length))).toFixed(1)}% points reduced` : 'Select an image to start'}</small></div><div className="complexity-note">Bilateral O(25WH) · XDoG O(WH) · Marching Squares O(WH)</div></aside>
-      <div className="preview-column"><div className="pipeline-switcher">{([['original','Original'],['posterized','Cel colors'],['ink','XDoG ink'],['vectors','Filled paths'],['final','Final art']] as const).map(([key,label],i)=><button key={key} className={stage===key?'active':''} onClick={()=>setStage(key)}><span>{i+1}</span>{label}</button>)}</div><div className="sketch-viewport"><canvas ref={canvasRef} width={900} height={620}/>{(!product||processing)&&<div className="canvas-placeholder">{processing?<><WandSparkles size={22}/><b>Processing image…</b></>:<><FileImage size={25}/><b>Preview will appear here</b></>}</div>}<span className="canvas-badge">{stage.toUpperCase()} {product&&`· ${product.width} × ${product.height}`}</span></div></div>
-      <aside className="export-panel"><div className="export-panel-head"><span>EXPORT</span><small>{product?`${product.simplified.length} paths`:'READY'}</small></div><div className="export-tabs"><button className={tab==='svg'?'active':''} onClick={()=>setTab('svg')}><Code2 size={13}/> SVG + CSS</button><button className={tab==='game'?'active':''} onClick={()=>setTab('game')}><Box size={13}/> Game dev</button><button className={tab==='animation'?'active':''} onClick={()=>setTab('animation')}><Play size={13}/> Animation</button></div>{tab==='svg'?<div className="export-content"><b>Filled ink vectors</b><p>Marching Squares traces clean closed shapes from the XDoG ink mask for filled SVG export.</p><button className="button-primary export-action" onClick={exportPng} disabled={!product}><FileImage size={14}/> Download color PNG</button><button className="button-primary export-action" onClick={exportSvg} disabled={!product}><ArrowDownToLine size={14}/> Download filled SVG</button><button className="button-quiet export-action" onClick={copyCss} disabled={!product}>{copied?<Check size={14}/>:<Copy size={14}/>} {copied?'Copied':'Copy draw CSS'}</button><div className="export-code">stroke-dasharray<br/>stroke-dashoffset<br/>animation: draw</div></div>:tab==='game'?<div className="export-content"><b>Game asset preview</b><p>4-frame line-boil sprite sheet and normalized convex collider from traced ink shapes.</p><div className="sprite-preview"><canvas ref={spriteRef} width={230} height={145}/><span>8 FPS · HITBOX OVERLAY</span></div><button className="button-primary export-action" onClick={exportSprite} disabled={!product}><FileImage size={14}/> Download 4-frame PNG</button><button className="button-quiet export-action" onClick={()=>product&&downloadText(exportHitbox(product.simplified,product.width,product.height),'collider-hitbox.json','application/json')} disabled={!product}><ArrowDownToLine size={14}/> Download hitbox JSON</button></div>:<div className="export-content"><b>Draw-on animation</b><p>Record a stroke-by-stroke animation as a browser-native WebM file.</p><div className="animation-card"><span className="play-orb"><Play size={15}/></span><span><b>Live pen animation</b><small>30 FPS · WebM video</small></span></div><button className="button-primary export-action" onClick={exportVideo} disabled={!product}><Play size={14}/> Render & download WebM</button></div>}</aside></div>}
-      <div className="studio-footer"><span><i/> Runs on this device · no image upload to an AI service</span><span>{product ? `Processed at max 600px · ${product.art.inkPixels.toLocaleString()} ink pixels` : 'Bilateral · XDoG · cel-shading pipeline'}</span></div></section>{toast&&<div className="toast"><Check size={14}/>{toast}</div>}</main></div>;
+function stepBodies(bodies: Body[], fluid: FluidGrid, s: Settings) {
+  for (const b of bodies) {
+    for (let i = 0; i < b.nodes.length; i++) { const n = b.nodes[i]!; const vx = (n.x - n.px) * .995, vy = (n.y - n.py) * .995; n.px = n.x; n.py = n.y; const [u, v] = fluid.sample(n.x / 112, n.y / 64); n.x += vx + u * .0008; n.y += vy + v * .0008 + s.gravity / 3600; n.x = Math.max(2, Math.min(110, n.x)); n.y = Math.max(2, Math.min(62, n.y)); if (fluid.isSolidAt(n.x / 112, n.y / 64)) { n.x = n.px; n.y = n.py; } }
+    const stiff = s.stiffness / 100;
+    for (let pass = 0; pass < 5; pass++) for (const [a, c, rest] of b.links) { const na = b.nodes[a]!, nc = b.nodes[c]!, dx = nc.x - na.x, dy = nc.y - na.y, d = Math.hypot(dx, dy) || .001, err = (d - rest) / d * stiff * .5; na.x += dx * err; na.y += dy * err; nc.x -= dx * err; nc.y -= dy * err; }
+    if (b.kind === 'jelly') { let area = 0; for (let i = 0; i < b.nodes.length; i++) { const a = b.nodes[i]!, c = b.nodes[(i + 1) % b.nodes.length]!; area += a.x * c.y - c.x * a.y; } area = Math.abs(area) * .5; const boost = (b.area - area) / Math.max(1, area) * b.pressure; for (let i = 0; i < b.nodes.length; i++) { const a = b.nodes[i]!, c = b.nodes[(i + 1) % b.nodes.length]!, dx = c.x - a.x, dy = c.y - a.y; a.x += dy * boost; a.y -= dx * boost; } }
+  }
+}
+function drawBody(ctx: CanvasRenderingContext2D, b: Body, ox: number, oy: number, scale: number, wire: boolean) {
+  const p = (n: Body['nodes'][number]) => [ox + n.x * scale, oy + n.y * scale];
+  ctx.save(); ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  if (b.kind === 'jelly') { const ps = b.nodes.map(p); ctx.beginPath(); ctx.moveTo((ps[0]![0] + ps[ps.length - 1]![0]) / 2, (ps[0]![1] + ps[ps.length - 1]![1]) / 2); for (let i = 0; i < ps.length; i++) { const a = ps[i]!, c = ps[(i + 1) % ps.length]!, midx = (a[0] + c[0]) / 2, midy = (a[1] + c[1]) / 2; ctx.quadraticCurveTo(a[0], a[1], midx, midy); } ctx.closePath(); ctx.fillStyle = `${b.color}23`; ctx.fill(); ctx.strokeStyle = b.color; ctx.stroke(); }
+  else { for (const [a, c] of b.links) { const pa = p(b.nodes[a]!), pc = p(b.nodes[c]!); ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pc[0], pc[1]); ctx.strokeStyle = `${b.color}90`; ctx.stroke(); } }
+  if (wire) for (let i = 0; i < b.nodes.length; i++) { const [x, y] = p(b.nodes[i]!); ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fillStyle = '#f4f5ff'; ctx.fill(); }
+  ctx.restore();
 }
