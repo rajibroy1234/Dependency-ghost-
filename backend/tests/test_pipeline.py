@@ -52,6 +52,20 @@ def test_missing_markers_never_return_fake_pose():
         detect_board_pose(np.full((200,200,3),255,np.uint8),40.)
 
 
+def test_markerless_photo_relief_fallback_exports_a_glb_from_any_view(tmp_path):
+    pytest.importorskip("cv2")
+    trimesh=pytest.importorskip("trimesh")
+    from app.pipeline.runner import _export_photo_relief
+
+    photos=[np.full((40,60,3),[10,80,240],dtype=np.uint8)]
+    path=tmp_path/"photo-relief.glb"
+    _export_photo_relief(photos,path)
+    loaded=trimesh.load(path,force="mesh",process=False)
+    assert path.read_bytes().startswith(b"glTF")
+    assert len(loaded.vertices)>1000
+    assert len(loaded.faces)>1000
+
+
 def test_silhouette_requires_explicit_input_or_fallback():
     cv2=pytest.importorskip("cv2")
     with pytest.raises(PipelineError,match="Provide background"):

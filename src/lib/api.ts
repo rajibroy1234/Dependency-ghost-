@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 export type User = { id: string; name: string; email: string };
 export type AuthResponse = { access_token: string; refresh_token: string; user: User };
-export type ApiProject = { id: string; name?: string; title?: string; created_at?: string; createdAt?: string; image_count?: number; photo_count?: number; images?: number; status?: string; result_url?: string; [key: string]: unknown };
+export type ApiProject = { id: string; name?: string; title?: string; created_at?: string; createdAt?: string; image_count?: number; photo_count?: number; images?: number; status?: string; result_url?: string; warning?: string; [key: string]: unknown };
 export type Job = { job_id?: string; status: string; progress?: number; project_id?: string; error?: string; result_url?: string; [key: string]: unknown };
 const API_BASE = (((import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL) ?? '').replace(/\/$/, '');
 const ACCESS_KEY = 'ghost-studio-access-token';

@@ -48,6 +48,7 @@ def _project_dict(project: Project) -> dict:
         "photo_count": len(project.photos),
         "status": current.status if current else ("uploaded" if project.photos else "draft"),
         "result_url": f"/api/projects/{project.id}/result" if ready else None,
+        "warning": current.error if current and current.status == "ready" else None,
     }
 
 
@@ -145,8 +146,8 @@ async def upload_photos(
 @router.post("/projects/{project_id}/reconstruct", status_code=status.HTTP_202_ACCEPTED)
 def reconstruct(project_id: str, background_tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     project = _owned_project(db, project_id, user.id)
-    if len(project.photos) < 2:
-        raise HTTPException(status_code=422, detail="Upload at least two calibrated views before reconstruction")
+    if not project.photos:
+        raise HTTPException(status_code=422, detail="Upload at least one photo before starting 3D generation")
     job = Job(project_id=project.id, status="queued", progress=0)
     db.add(job)
     db.commit()

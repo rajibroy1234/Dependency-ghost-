@@ -144,6 +144,23 @@ def test_upload_detects_image_content_when_mime_type_is_wrong(client):
     assert mislabeled.json()["uploaded"] == 1
 
 
+def test_single_uploaded_photo_can_start_a_3d_job_without_board_markers(client, monkeypatch):
+    tokens = register(client)
+    headers = auth(tokens["access_token"])
+    project = client.post("/api/projects", json={"title": "One photo"}, headers=headers).json()
+    uploaded = client.post(
+        f"/api/projects/{project['id']}/photos",
+        headers=headers,
+        files=[("images", ("photo.png", _image_bytes("PNG"), "image/png"))],
+    )
+    assert uploaded.status_code == 201
+    monkeypatch.setattr("app.pipeline.runner.run_reconstruction_job", lambda _job_id: None)
+
+    job = client.post(f"/api/projects/{project['id']}/reconstruct", headers=headers)
+    assert job.status_code == 202, job.text
+    assert job.json()["job_id"]
+
+
 def test_upload_rejects_files_over_20_mib(client):
     tokens = register(client)
     headers = auth(tokens["access_token"])

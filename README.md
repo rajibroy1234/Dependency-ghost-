@@ -8,15 +8,15 @@ This is an early, CPU-bound classical reconstruction prototype—not AI photogra
 
 1. Register or sign in. The API stores Argon2 password hashes; access tokens are short-lived and refresh tokens are stored by digest and rotated on use.
 2. Create a project and upload one or more raster photos (up to 30 files, 20 MiB per file). Photo upload does not require a project title, multiple views, or ArUco markers.
-3. Optionally start a server reconstruction job. The current classical 3D pipeline still needs at least two views, with at least two readable board markers in each; four or more varied views are recommended. Failed reconstruction does not delete uploaded photos.
-4. When the job succeeds, the client downloads the authenticated GLB, displays the reconstructed mesh in Three.js, and can export the same scan with a simple turntable/bounce animation clip.
+3. Optionally start a server 3D job from any number of uploaded photos, including one.
+4. When calibration and multi-view reconstruction work, the client previews that mesh. If camera poses cannot be recovered, the server still returns a colored 3D photo-relief from all uploaded views and displays a warning; that fallback is not a geometrically accurate reconstruction.
 
 ## Current reconstruction method and limitations
 
-The service detects a 4×4 `DICT_4X4_50` ArUco target with 40 mm markers and 10 mm gaps (190 mm outer square), estimates each camera pose with OpenCV `solvePnP`, obtains a foreground mask with GrabCut seeded by a central rectangle, carves a bounded voxel visual hull, extracts a surface with Marching Cubes, and bakes source colors into a per-triangle UV atlas. Missing markers, excessive pose error, invalid segmentation, empty/inconsistent hulls, uncovered faces, or atlas failures fail the job with a diagnostic; failure is not presented as a successful scan.
+The service first attempts to detect a 4×4 `DICT_4X4_50` ArUco target with 40 mm markers and 10 mm gaps (190 mm outer square), estimate camera poses with OpenCV `solvePnP`, obtain foreground masks with GrabCut, carve a bounded voxel visual hull, and bake source colors into a per-triangle UV atlas. If pose estimation or the classical path fails, it creates a shallow colored relief panel for every uploaded image so the user still gets a GLB, with an explicit warning that it is only an approximate photo-relief and not a true object scan.
 
 - Print the calibration PDF at **100% / actual size**. Do not fit-to-page or resize the 190 mm square.
-- ArUco calibration is required only for the optional 3D reconstruction step, not for photo upload. The same rigid board must remain visible in every reconstruction view, with at least two readable markers. The initial camera intrinsics are approximated from image dimensions (square pixels, centered principal point, zero distortion); no separate lens-calibration workflow is implemented.
+- ArUco calibration is required only for the more accurate classical multi-view path, not for upload or best-effort 3D output. That path expects the same rigid board visible in each view, with at least two readable markers. Camera intrinsics are approximated from image dimensions; no separate lens-calibration workflow is implemented.
 - Keep the object centered, within the board-sized 190 mm workspace above the board, against a plain/high-contrast background. This fixed bounding-volume assumption is not suitable for arbitrary rooms or large objects.
 - GrabCut from a fixed central rectangle can select the wrong foreground. Reflective/transparent objects, thin structures, occlusions, clutter, shadows, changing backgrounds, and poor view overlap can produce a poor scan or a failure.
 - Visual-hull carving cannot recover concavities that are not constrained by silhouettes. The default grid is coarse (48³ voxels; configurable within a hard 96³ cap), so fine detail is lost.
