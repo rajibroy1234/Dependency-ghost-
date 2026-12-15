@@ -1,4 +1,4 @@
-name: Build SFX Studio Web and Android APK
+name: Build Mouth to SFX Web and Android APK
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
-          name: sfx-studio-web-dist
+          name: mouth-to-sfx-web-dist
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -72,11 +72,15 @@ jobs:
           printf '%s\n' "$badging" | grep -F "package: name='com.rajibroy.sfxstudio'"
           printf '%s\n' "$badging" | grep -Fx "sdkVersion:'24'"
           printf '%s\n' "$badging" | grep -Fx "targetSdkVersion:'36'"
+          printf '%s\n' "$badging" | grep -F "versionCode='2' versionName='1.1'"
+          permissions=$("$aapt" dump permissions "$apk")
+          printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.RECORD_AUDIO'"
+          printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'"
 
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: sfx-studio-android-debug-apk
+          name: mouth-to-sfx-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

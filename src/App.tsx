@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Activity, ArrowLeft, ArrowRight, AudioLines, Check, ChevronDown, Copy, Download, Mic, Pause, Play, Settings2, Sparkles, Square, Waves, X } from 'lucide-react';
 import ThreeStage from './ThreeStage';
 import { extractFeatures, makeDemoFeatures } from './dsp/featureExtractor';
@@ -8,6 +8,7 @@ import { exportFeatureAudio, exportFeaturePack, featureJsSnippet } from './dsp/f
 import { playFeatureBuffer, renderFeatureOffline } from './dsp/resynthesizer';
 import { DEFAULT_SYNTH_MACROS, SYNTH_MODES, type FeatureCurves, type SynthMacros, type SynthMode } from './dsp/types';
 import type { Mode } from './audio';
+import { isAndroidApp, requestAndroidMicrophonePermission, saveBlob } from './nativeAndroid';
 
 const BASE_MODE: Record<SynthMode, Mode> = { scifi: 'game', droid: 'game', ui: 'ui', metal: 'game', whoosh: 'animation' };
 const SEED_START = 8492;
@@ -20,6 +21,7 @@ export default function App() {
   const [output, setOutput] = useState<AudioBuffer | null>(null);
   const [recording, setRecording] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const [requestingMic, setRequestingMic] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [inspector, setInspector] = useState(false);
   const [showExports, setShowExports] = useState(false);
@@ -27,6 +29,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const session = useRef<RecordingSession | null>(null);
   const captureIntent = useRef(false);
+  const lastPointerType = useRef('');
   const timer = useRef<number | null>(null);
   const playingTimer = useRef<number | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -79,7 +82,9 @@ export default function App() {
     captureIntent.current = true;
     setFeatures(null);
     setOutput(null);
+    setRequestingMic(true);
     try {
+      await requestAndroidMicrophonePermission();
       const active = await startRecording();
       if (!captureIntent.current) {
         await active.stop();
@@ -87,13 +92,35 @@ export default function App() {
       }
       session.current = active;
       setRecording(true);
-      say('Recording · release to synthesize (up to 6 seconds)');
+      say('Recording · tap again or release to synthesize (up to 6 seconds)');
       timer.current = window.setTimeout(() => void stopCapture(), 6000);
     } catch (error) {
       captureIntent.current = false;
       say(error instanceof Error ? error.message : 'Microphone permission was not granted.');
+    } finally {
+      setRequestingMic(false);
     }
   }, [recording, rendering, say, stopCapture]);
+
+  const handleCapturePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    lastPointerType.current = event.pointerType;
+    if (event.pointerType !== 'mouse') return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    void startCapture();
+  };
+  const handleCapturePointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    lastPointerType.current = event.pointerType;
+    if (event.pointerType === 'mouse') {
+      event.preventDefault();
+      void stopCapture();
+    }
+  };
+  const handleCaptureClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (event.detail !== 0 && lastPointerType.current === 'mouse') return;
+    if (recording || captureIntent.current) void stopCapture();
+    else void startCapture();
+  };
 
   const loadDemo = useCallback(async (kind: 'woosh-boom' | 'tik-pop' | 'hello') => {
     const sample = makeDemoFeatures(kind);
@@ -118,16 +145,25 @@ export default function App() {
     if (!features) { say('Record a voice or choose a demo before exporting.'); return; }
     try {
       if (kind === 'js') {
-        await navigator.clipboard.writeText(featureJsSnippet(features, mode, macros));
-        say('Feature-driven JavaScript copied to clipboard');
+        const recipe = featureJsSnippet(features, mode, macros);
+        if (isAndroidApp()) {
+          setRendering(true);
+          const path = await saveBlob(new Blob([recipe], { type: 'text/javascript' }), `mouth-to-sfx-${mode}-recipe.js`);
+          say(`JavaScript recipe saved to ${path}`);
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(recipe);
+          say('Feature-driven JavaScript copied to clipboard');
+        } else {
+          throw new Error('Clipboard access is unavailable. Open the app in a secure browser context and try again.');
+        }
       } else if (kind === 'zip') {
         setRendering(true);
-        await exportFeaturePack(features, mode, macros, seed);
-        say('Four WAV variations saved as a ZIP');
+        const path = await exportFeaturePack(features, mode, macros, seed);
+        say(isAndroidApp() ? `ZIP saved to ${path}` : `ZIP download started: ${path}`);
       } else {
         setRendering(true);
-        await exportFeatureAudio(features, mode, macros, seed, kind);
-        say(`${kind.toUpperCase()} export saved locally`);
+        const path = await exportFeatureAudio(features, mode, macros, seed, kind);
+        say(isAndroidApp() ? `${kind.toUpperCase()} saved to ${path}` : `${kind.toUpperCase()} download started: ${path}`);
       }
     } catch (error) {
       say(error instanceof Error ? error.message : 'Export failed. Check browser download and clipboard permissions.');
@@ -179,7 +215,7 @@ export default function App() {
         <section className="demo-panel panel"><div className="section-label"><span><Sparkles size={14}/> MIC-FREE DEMOS</span><span>PRE-EXTRACTED CURVES</span></div><div className="demo-buttons"><button onClick={() => void loadDemo('woosh-boom')}><span>〰</span> Vwoosh-Boom</button><button onClick={() => void loadDemo('tik-pop')}><span>·</span> Tik-Pop</button><button onClick={() => void loadDemo('hello')}><span>◉</span> Hello Good Morning</button></div></section>
         <section className="control-panel panel"><div className="control-topline"><span className="section-label"><span><Settings2 size={14}/> SOUND MACROS</span></span><button className="seed-button" onClick={() => { const next = crypto.getRandomValues(new Uint32Array(1))[0]; setSeed(next); if (features) void audition(features, mode, macros, next); }}>SEED <b>{String(seed).padStart(4, '0')}</b> ↻</button></div><div className="macro-grid"><Macro label="Pitch shift" value={macros.pitchShift} min={-12} max={12} step={1} display={`${macros.pitchShift > 0 ? '+' : ''}${macros.pitchShift} st`} onChange={(value) => updateMacro('pitchShift', value)}/><Macro label="Texture / grit" value={macros.texture} min={0} max={1} step={0.01} display={`${Math.round(macros.texture * 100)}%`} onChange={(value) => updateMacro('texture', value)}/><Macro label="Energy" value={macros.energy} min={0.15} max={1} step={0.01} display={`${Math.round(macros.energy * 100)}%`} onChange={(value) => updateMacro('energy', value)}/><Macro label="Space / reverb" value={macros.space} min={0} max={1} step={0.01} display={`${Math.round(macros.space * 100)}%`} onChange={(value) => updateMacro('space', value)}/></div></section>
       </div>
-      <div className="bottom-dock panel"><div className="record-help"><span className={`record-indicator ${recording ? 'on' : ''}`}/><div><b>{recording ? 'RECORDING YOUR VOICE' : rendering ? 'RESYNTHESIZING…' : features ? 'TAKE READY' : 'READY TO CAPTURE'}</b><small>{recording ? 'Release to make your SFX' : 'Hold the button or press Space · 1–6 seconds'}</small></div></div><button className={`capture-button ${recording ? 'recording' : ''}`} disabled={rendering} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); void startCapture(); }} onPointerUp={(event) => { event.preventDefault(); void stopCapture(); }} onPointerCancel={() => void stopCapture()}><span className="capture-icon">{recording ? <Square size={15} fill="currentColor"/> : <Mic size={17}/>}</span><span>{recording ? 'Release to synthesize' : 'Hold to record'}</span></button><div className="play-export"><button className="play-again" disabled={!output || rendering} onClick={() => output && void playFeatureBuffer(output).then(() => { setPlaying(true); window.setTimeout(() => setPlaying(false), output.duration * 1000); })}>{playing ? <Pause size={15}/> : <Play size={15} fill="currentColor"/>}<span>{playing ? 'Playing' : 'Preview'}</span></button><div className="export-wrap"><button className="export-menu-button" disabled={!features || rendering} onClick={() => setShowExports((value) => !value)}><Download size={14}/> Export <ChevronDown size={13}/></button>{showExports && <div className="export-menu"><button onClick={() => { setShowExports(false); void exportCurrent('mp3'); }}>MP3 · 192 kbps</button><button onClick={() => { setShowExports(false); void exportCurrent('wav'); }}>WAV · 16-bit PCM</button><button onClick={() => { setShowExports(false); void exportCurrent('zip'); }}>4× Variations · ZIP</button><button onClick={() => { setShowExports(false); void exportCurrent('js'); }}><Copy size={12}/> Copy JS recipe</button></div>}</div></div></div>
+      <div className="bottom-dock panel"><div className="record-help"><span className={`record-indicator ${recording ? 'on' : ''}`}/><div><b>{requestingMic ? 'MICROPHONE PERMISSION' : recording ? 'RECORDING YOUR VOICE' : rendering ? 'RESYNTHESIZING…' : features ? 'TAKE READY' : 'READY TO CAPTURE'}</b><small>{requestingMic ? 'Confirm the Android permission prompt…' : recording ? 'Tap again to make your SFX' : 'Tap on phone · hold/Space on desktop · max 6 seconds'}</small></div></div><button className={`capture-button ${recording ? 'recording' : ''}`} disabled={rendering || requestingMic} onPointerDown={handleCapturePointerDown} onPointerUp={handleCapturePointerUp} onPointerCancel={(event) => { if (event.pointerType === 'mouse') void stopCapture(); }} onClick={handleCaptureClick}><span className="capture-icon">{recording ? <Square size={15} fill="currentColor"/> : <Mic size={17}/>}</span><span>{requestingMic ? 'Allow mic access…' : recording ? 'Tap to synthesize' : 'Tap or hold to record'}</span></button><div className="play-export"><button className="play-again" disabled={!output || rendering} onClick={() => output && void playFeatureBuffer(output).then(() => { setPlaying(true); window.setTimeout(() => setPlaying(false), output.duration * 1000); })}>{playing ? <Pause size={15}/> : <Play size={15} fill="currentColor"/>}<span>{playing ? 'Playing' : 'Preview'}</span></button><div className="export-wrap"><button className="export-menu-button" disabled={!features || rendering} onClick={() => setShowExports((value) => !value)}><Download size={14}/> Export <ChevronDown size={13}/></button>{showExports && <div className="export-menu"><button onClick={() => { setShowExports(false); void exportCurrent('mp3'); }}>MP3 · 192 kbps</button><button onClick={() => { setShowExports(false); void exportCurrent('wav'); }}>WAV · 16-bit PCM</button><button onClick={() => { setShowExports(false); void exportCurrent('zip'); }}>4× Variations · ZIP</button><button onClick={() => { setShowExports(false); void exportCurrent('js'); }}><Copy size={12}/> Save JS recipe</button></div>}</div></div></div>
       <footer className="studio-footnote"><span>ZERO-AI DSP · RECORDING STAYS IN MEMORY · NOT UPLOADED</span><span>SPACE TO RECORD <i/> MODE SWITCH TO RE-SYNTHESIZE</span></footer>
     </section>}
     {notice && <div className="mouth-toast" role="status">{notice}</div>}

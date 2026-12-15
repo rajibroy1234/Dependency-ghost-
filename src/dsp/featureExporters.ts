@@ -1,24 +1,14 @@
 import JSZip from 'jszip';
 import { encodeMp3, encodeWav } from '../exporters.ts';
+import { saveBlob } from '../nativeAndroid.ts';
 import { renderFeatureOffline } from './resynthesizer.ts';
 import type { FeatureCurves, SynthMacros, SynthMode } from './types.ts';
-
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = name;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
 
 function slug(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
 export async function exportFeatureAudio(features: FeatureCurves, mode: SynthMode, macros: SynthMacros, seed: number, format: 'wav' | 'mp3') {
   const buffer = await renderFeatureOffline(features, mode, macros, seed);
-  download(format === 'wav' ? encodeWav(buffer) : encodeMp3(buffer), `mouth-to-sfx-${slug(features.source)}-${mode}.${format}`);
+  return saveBlob(format === 'wav' ? encodeWav(buffer) : encodeMp3(buffer), `mouth-to-sfx-${slug(features.source)}-${mode}.${format}`);
 }
 
 export async function exportFeaturePack(features: FeatureCurves, mode: SynthMode, macros: SynthMacros, seed: number) {
@@ -32,7 +22,7 @@ export async function exportFeaturePack(features: FeatureCurves, mode: SynthMode
     variations.push({ file: filename, seed: variationSeed, mode });
   }
   zip.file('metadata.json', JSON.stringify({ app: 'Mouth to SFX', source: features.source, format: 'WAV / PCM 16-bit', variations }, null, 2));
-  download(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), `mouth-to-sfx-${mode}-4-variations.zip`);
+  return saveBlob(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), `mouth-to-sfx-${mode}-4-variations.zip`);
 }
 
 export function featureJsSnippet(features: FeatureCurves, mode: SynthMode, macros: SynthMacros) {

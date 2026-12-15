@@ -5,11 +5,33 @@ export type RecordingSession = {
 
 export async function startRecording(): Promise<RecordingSession> {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('Microphone capture is unavailable. Use a secure browser context and check device permissions.');
+    throw new Error(window.isSecureContext
+      ? 'Microphone capture is unavailable in this Android WebView. Update Android System WebView/Chrome and reopen the app.'
+      : 'Microphone access requires a secure app context. Reinstall and open the Mouth to SFX Android app, not an HTTP preview.');
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-  });
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: { ideal: false },
+        noiseSuppression: { ideal: false },
+        autoGainControl: { ideal: false },
+        channelCount: { ideal: 1 },
+      },
+    });
+  } catch (error) {
+    const name = error instanceof DOMException ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      throw new Error('Android did not grant microphone access. Open Settings → Apps → Mouth to SFX → Permissions → Microphone, allow it, then reopen the app.');
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      throw new Error('No microphone was found. Connect or enable a microphone and try again.');
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      throw new Error('The microphone is busy or unavailable. Close other apps using the mic and try again.');
+    }
+    throw new Error(error instanceof Error ? `Could not open the microphone: ${error.message}` : 'Could not open the microphone. Check Android app permissions and try again.');
+  }
   const AudioContextConstructor = window.AudioContext;
   const context = new AudioContextConstructor();
   if (context.state === 'suspended') await context.resume();
