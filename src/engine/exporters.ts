@@ -4,6 +4,9 @@ import { normalizedHitbox } from './hitbox.ts';
 export function svgDocument(paths: Point[][], width: number, height: number): string {
   return `<svg class="sketch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><g fill="none" stroke="#17191d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths.map(p => `<path pathLength="1" d="${quadraticPath(p)}"/>`).join('')}</g></svg>`;
 }
+export function filledSvgDocument(paths: Point[][], width: number, height: number): string {
+  return `<svg class="sketch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><g fill="#17191d" fill-rule="evenodd">${paths.map(p => `<path pathLength="1" d="${quadraticPath(p)} Z"/>`).join('')}</g></svg>`;
+}
 export function drawCss(paths: Point[][], width: number, height: number): string {
   const lengths = paths.map(path => path.reduce((n, p, i) => i ? n + Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y) : 0, 0));
   return `.sketch path { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; animation:draw 1.2s ease forwards; }\n@keyframes draw { to { stroke-dashoffset:0; } }\n/* SVG paths use pathLength="1"; ${paths.length} paths, ${Math.round(lengths.reduce((a,b)=>a+b,0))} source px */`;

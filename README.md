@@ -5,10 +5,11 @@ Ghost Canvas turns a photo into hand-drawn vector paths and ready-to-use assets.
 ## What the studio does
 
 - Upload a raster image or try one of the included cup, doodle, and geometric-object samples. Images are resized to a maximum dimension of 600 pixels before processing.
-- Inspect the Original, Edge Map, Traced Vectors, and Final Output pipeline stages.
-- Tune Sobel edge threshold and Ramer–Douglas–Peucker detail reduction with debounced previews. Connected edge components are traced into polylines, short noise paths are filtered, and vectors are smoothed for a pen-drawn look.
-- Toggle a subtle procedural paper texture and review live edge-pixel / vector-point statistics.
-- Export a smoothed SVG, copy draw-on CSS, download a four-frame line-boil sprite sheet, export a normalized convex-polygon hitbox as JSON, and record a stroke-by-stroke WebM animation.
+- Inspect Original, Cel Colors, XDoG Ink, Filled Paths, and Final Art pipeline stages.
+- Use edge-preserving bilateral denoising before XDoG ink extraction. A five-color RGB palette creates flat cel-shading, composited under crisp dark ink lines.
+- Marching Squares traces closed boundaries from the ink mask; Ramer–Douglas–Peucker then simplifies the contours before filled SVG and game-collider export.
+- Tune ink sensitivity and vector detail with debounced previews. Toggle a subtle procedural paper texture and review ink-pixel / vector-point statistics.
+- Export filled SVG, copy draw-on CSS, download a four-frame line-boil sprite sheet, export a normalized convex-polygon hitbox as JSON, and record a stroke-by-stroke WebM animation.
 - Preview the sprite animation at 8 FPS with a dashed collider overlay.
 
 The front end retains the existing account login and registration flow. Authentication still requires the configured FastAPI API server. Once signed in, image processing and asset exports run in the browser on the current device.
