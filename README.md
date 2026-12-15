@@ -1,16 +1,21 @@
-# Mouth to SFX
+# Canvas 2D Studio
 
-Mouth to SFX is a local-first voice-to-sound-effects resynthesizer. Record a short vocal gesture, extract RMS energy, YIN pitch, zero-crossing rate and transient curves in the browser, then use those curves to synthesize a new procedural effect. The original microphone recording is processed in memory, never uploaded, and discarded after feature extraction.
+Canvas 2D Studio is a local, browser-side still-life illustration editor. It presents a deterministic 2576×1449 canvas in a Linear-inspired dark interface, with a sign-in-style local demo gate (not real authentication). No account, backend, upload, or network service is required for the editor.
 
-The React, TypeScript, Vite, Three.js and Web Audio application includes five target modes (Sci-Fi, Droid/NPC, UI Pop, Metal/Impact and Whoosh), pitch/texture/energy/space controls, instant mode switching, pitch and output signal strips, DSP metrics, three mic-free demo curves, and client-side WAV, MP3, four-variation ZIP and JavaScript recipe exports. Microphone capture is optional; demo curves exercise the same synthesis and export path.
+## The studio
+
+After entering the local demo, the overview guides you through the workspace: inspect the still life, tune its seed and texture, toggle the eight artwork layers, play through the numbered drawing steps, and export the result. The artwork is generated deterministically from its controls, so the same settings reproduce the same illustration. Step playback can be controlled with the on-screen controls and keyboard shortcuts. Export creates one standalone HTML file that opens the finished illustration in a browser.
+
+The interface adapts to smaller screens, supports keyboard access and reduced-motion preferences, and keeps the artwork and controls in the browser.
 
 ## Requirements
 
 - Node.js 22 or later and pnpm 11.25.0 (the version is pinned in `package.json`).
-- Microphone access requires a secure browser context (HTTPS or localhost) and user permission.
 - For Android builds: JDK 21, Android SDK platform 36, and Android build-tools 36.0.0.
 
 ## Web development
+
+Install dependencies and start the local development server:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -41,7 +46,7 @@ To build a debug APK locally:
 pnpm android:debug
 ```
 
-The output is `android/app/build/outputs/apk/debug/app-debug.apk`. It is a debug-signed APK for testing and sideloading, not a Play Store release. Microphone permission may need to be granted in Android settings.
+The output is `android/app/build/outputs/apk/debug/app-debug.apk`. It is a debug-signed APK for testing and sideloading, not a Play Store release.
 
 ## Tests
 

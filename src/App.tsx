@@ -1,248 +1,264 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Activity, ArrowLeft, ArrowRight, AudioLines, Check, ChevronDown, Copy, Download, Mic, Pause, Play, Settings2, Sparkles, Square, Waves, X } from 'lucide-react';
-import ThreeStage from './ThreeStage';
-import { extractFeatures, makeDemoFeatures } from './dsp/featureExtractor';
-import { startRecording, type RecordingSession } from './dsp/micRecorder';
-import { exportFeatureAudio, exportFeaturePack, featureJsSnippet } from './dsp/featureExporters';
-import { playFeatureBuffer, renderFeatureOffline } from './dsp/resynthesizer';
-import { DEFAULT_SYNTH_MACROS, SYNTH_MODES, type FeatureCurves, type SynthMacros, type SynthMode } from './dsp/types';
-import type { Mode } from './audio';
-import { isAndroidApp, requestAndroidMicrophonePermission, saveBlob } from './nativeAndroid';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, FormEvent } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Command,
+  Download,
+  Eye,
+  EyeOff,
+  Home,
+  Layers,
+  Keyboard,
+  LayoutDashboard,
+  Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+} from 'lucide-react';
+import {
+  ARTWORK_HEIGHT,
+  ARTWORK_LAYERS,
+  ARTWORK_WIDTH,
+  renderArtwork,
+  type ArtworkLayerKey,
+} from './artwork/renderer';
+import { saveBlob } from './nativeAndroid';
 
-const BASE_MODE: Record<SynthMode, Mode> = { scifi: 'game', droid: 'game', ui: 'ui', metal: 'game', whoosh: 'animation' };
-const SEED_START = 8492;
+type View = 'login' | 'overview' | 'studio' | 'export';
+
+const DEFAULT_LAYERS = Object.fromEntries(ARTWORK_LAYERS.map(({ key }) => [key, true])) as Record<ArtworkLayerKey, boolean>;
+const STEPS = [
+  { title: 'Reference photo', description: 'Frame the overhead still life and set the visual direction.', tag: 'REFERENCE' },
+  { title: 'Canvas setup', description: 'Prepare a crisp 2576 × 1449 artboard for the composition.', tag: 'ARTBOARD' },
+  { title: 'Layer order', description: 'Build the scene from the quilted base up to the foreground.', tag: 'STACK' },
+  { title: 'Object shapes', description: 'Place the phone, parcel, cable, cup and biscuits.', tag: 'SHAPES' },
+  { title: 'Light & shade', description: 'Use soft highlights and shadows to add depth.', tag: 'SHADING' },
+  { title: 'Surface texture', description: 'Tune fabric stitches and baked biscuit detail with a seed.', tag: 'TEXTURE' },
+  { title: 'Publish artwork', description: 'Export a self-contained HTML artwork for sharing.', tag: 'PUBLISH' },
+];
 
 export default function App() {
-  const [view, setView] = useState<'landing' | 'studio'>('landing');
-  const [mode, setMode] = useState<SynthMode>('scifi');
-  const [macros, setMacros] = useState<SynthMacros>(DEFAULT_SYNTH_MACROS);
-  const [features, setFeatures] = useState<FeatureCurves | null>(null);
-  const [output, setOutput] = useState<AudioBuffer | null>(null);
-  const [recording, setRecording] = useState(false);
-  const [rendering, setRendering] = useState(false);
-  const [requestingMic, setRequestingMic] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [inspector, setInspector] = useState(false);
-  const [showExports, setShowExports] = useState(false);
-  const [seed, setSeed] = useState(SEED_START);
+  const [view, setView] = useState<View>('login');
+  const [email, setEmail] = useState('');
+  const [signedIn, setSignedIn] = useState(false);
+  const [activeLayers, setActiveLayers] = useState<Record<ArtworkLayerKey, boolean>>({ ...DEFAULT_LAYERS });
+  const [seed, setSeed] = useState(7);
+  const [showTexture, setShowTexture] = useState(true);
+  const [visibleStep, setVisibleStep] = useState<number>(ARTWORK_LAYERS.length);
+  const [playingSteps, setPlayingSteps] = useState(false);
   const [notice, setNotice] = useState('');
-  const session = useRef<RecordingSession | null>(null);
-  const captureIntent = useRef(false);
-  const lastPointerType = useRef('');
-  const timer = useRef<number | null>(null);
-  const playingTimer = useRef<number | null>(null);
+  const [artworkData, setArtworkData] = useState('');
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameCache = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const noticeTimer = useRef<number | null>(null);
-  const stagePulse = useRef(0);
 
-  const say = useCallback((message: string) => {
+  const notify = (message: string) => {
     setNotice(message);
-    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(''), 3400);
-  }, []);
-
-  const audition = useCallback(async (curves: FeatureCurves, selectedMode = mode, selectedMacros = macros, selectedSeed = seed) => {
-    setRendering(true);
-    try {
-      const rendered = await renderFeatureOffline(curves, selectedMode, selectedMacros, selectedSeed);
-      setOutput(rendered);
-      await playFeatureBuffer(rendered);
-      stagePulse.current = 1;
-      setPlaying(true);
-      if (playingTimer.current) window.clearTimeout(playingTimer.current);
-      playingTimer.current = window.setTimeout(() => setPlaying(false), rendered.duration * 1000);
-    } catch (error) {
-      say(error instanceof Error ? error.message : 'Could not render the sound. Try again.');
-    } finally {
-      setRendering(false);
-    }
-  }, [macros, mode, say, seed]);
-
-  const stopCapture = useCallback(async () => {
-    captureIntent.current = false;
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = null;
-    const active = session.current;
-    session.current = null;
-    if (!active) return;
-    setRecording(false);
-    try {
-      const samples = await active.stop();
-      const extracted = extractFeatures(samples, active.sampleRate, 'Microphone take');
-      setFeatures(extracted);
-      say(extracted.speechCadence ? `Speech cadence detected · ${extracted.cadenceHz.toFixed(1)} peaks/s` : 'Voice take analyzed · resynthesizing…');
-      await audition(extracted);
-    } catch (error) {
-      say(error instanceof Error ? error.message : 'Recording could not be analyzed.');
-    }
-  }, [audition, say]);
-
-  const startCapture = useCallback(async () => {
-    if (captureIntent.current || recording || rendering) return;
-    captureIntent.current = true;
-    setFeatures(null);
-    setOutput(null);
-    setRequestingMic(true);
-    try {
-      await requestAndroidMicrophonePermission();
-      const active = await startRecording();
-      if (!captureIntent.current) {
-        await active.stop();
-        return;
-      }
-      session.current = active;
-      setRecording(true);
-      say('Recording · tap again or release to synthesize (up to 6 seconds)');
-      timer.current = window.setTimeout(() => void stopCapture(), 6000);
-    } catch (error) {
-      captureIntent.current = false;
-      say(error instanceof Error ? error.message : 'Microphone permission was not granted.');
-    } finally {
-      setRequestingMic(false);
-    }
-  }, [recording, rendering, say, stopCapture]);
-
-  const handleCapturePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    lastPointerType.current = event.pointerType;
-    if (event.pointerType !== 'mouse') return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    void startCapture();
-  };
-  const handleCapturePointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    lastPointerType.current = event.pointerType;
-    if (event.pointerType === 'mouse') {
-      event.preventDefault();
-      void stopCapture();
-    }
-  };
-  const handleCaptureClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (event.detail !== 0 && lastPointerType.current === 'mouse') return;
-    if (recording || captureIntent.current) void stopCapture();
-    else void startCapture();
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 3000);
   };
 
-  const loadDemo = useCallback(async (kind: 'woosh-boom' | 'tik-pop' | 'hello') => {
-    const sample = makeDemoFeatures(kind);
-    setFeatures(sample);
-    say(`${sample.source} · synthesizing…`);
-    await audition(sample);
-  }, [audition, say]);
-
-  const chooseMode = (next: SynthMode) => {
-    setMode(next);
-    stagePulse.current = 0.75;
-    if (features) void audition(features, next);
-  };
-
-  const updateMacro = (key: keyof SynthMacros, value: number) => {
-    const next = { ...macros, [key]: value };
-    setMacros(next);
-    if (features) void audition(features, mode, next);
-  };
-
-  const exportCurrent = async (kind: 'wav' | 'mp3' | 'zip' | 'js') => {
-    if (!features) { say('Record a voice or choose a demo before exporting.'); return; }
-    try {
-      if (kind === 'js') {
-        const recipe = featureJsSnippet(features, mode, macros);
-        if (isAndroidApp()) {
-          setRendering(true);
-          const path = await saveBlob(new Blob([recipe], { type: 'text/javascript' }), `mouth-to-sfx-${mode}-recipe.js`);
-          say(`JavaScript recipe saved to ${path}`);
-        } else if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(recipe);
-          say('Feature-driven JavaScript copied to clipboard');
-        } else {
-          throw new Error('Clipboard access is unavailable. Open the app in a secure browser context and try again.');
-        }
-      } else if (kind === 'zip') {
-        setRendering(true);
-        const path = await exportFeaturePack(features, mode, macros, seed);
-        say(isAndroidApp() ? `ZIP saved to ${path}` : `ZIP download started: ${path}`);
-      } else {
-        setRendering(true);
-        const path = await exportFeatureAudio(features, mode, macros, seed, kind);
-        say(isAndroidApp() ? `${kind.toUpperCase()} saved to ${path}` : `${kind.toUpperCase()} download started: ${path}`);
-      }
-    } catch (error) {
-      say(error instanceof Error ? error.message : 'Export failed. Check browser download and clipboard permissions.');
-    } finally { setRendering(false); }
+  const openView = (next: View) => {
+    if (!signedIn && next !== 'login') return;
+    setView(next);
+    setPlayingSteps(false);
   };
 
   useEffect(() => {
-    const keyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat || view !== 'studio' || (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'BUTTON'].includes(event.target.tagName))) return;
-      event.preventDefault();
-      void startCapture();
+    if (!playingSteps || view !== 'studio') return;
+    const timer = window.setInterval(() => {
+      setVisibleStep((current) => {
+        if (current >= ARTWORK_LAYERS.length) {
+          setPlayingSteps(false);
+          return ARTWORK_LAYERS.length;
+        }
+        const next = current + 1;
+        if (next >= ARTWORK_LAYERS.length) setPlayingSteps(false);
+        return next;
+      });
+    }, 720);
+    return () => window.clearInterval(timer);
+  }, [playingSteps, view]);
+
+  useEffect(() => {
+    if (view !== 'studio') return;
+    const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
+    if (!canvas || !host) return;
+
+    const draw = () => {
+      const cssWidth = Math.min(host.clientWidth, 1600);
+      if (cssWidth < 1) return;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+      const width = Math.max(1, Math.round(cssWidth * pixelRatio));
+      const height = Math.max(1, Math.round(width * ARTWORK_HEIGHT / ARTWORK_WIDTH));
+      canvas.width = width;
+      canvas.height = height;
+      const cacheKey = JSON.stringify([width, height, seed, showTexture, visibleStep, activeLayers]);
+      let frame = frameCache.current;
+      if (!frame || frame.key !== cacheKey) {
+        const buffer = document.createElement('canvas');
+        buffer.width = width;
+        buffer.height = height;
+        const bufferContext = buffer.getContext('2d');
+        if (!bufferContext) return;
+        renderArtwork(bufferContext, { seed, activeLayers, showTexture, visibleStep });
+        frame = { key: cacheKey, canvas: buffer };
+        frameCache.current = frame;
+      }
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(frame.canvas, 0, 0);
+      setArtworkData(canvas.toDataURL('image/png'));
     };
-    const keyUp = (event: KeyboardEvent) => { if (event.code === 'Space' && captureIntent.current) { event.preventDefault(); void stopCapture(); } };
-    window.addEventListener('keydown', keyDown);
-    window.addEventListener('keyup', keyUp);
-    return () => { window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); };
-  }, [startCapture, stopCapture, view]);
+
+    const observer = new ResizeObserver(draw);
+    observer.observe(host);
+    draw();
+    return () => observer.disconnect();
+  }, [activeLayers, seed, showTexture, view, visibleStep]);
+
+  useEffect(() => {
+    if (view !== 'export') return;
+    const preview = document.createElement('canvas');
+    preview.width = 1288;
+    preview.height = Math.round(preview.width * ARTWORK_HEIGHT / ARTWORK_WIDTH);
+    const context = preview.getContext('2d');
+    if (!context) return;
+    renderArtwork(context, { seed, activeLayers, showTexture, visibleStep });
+    setArtworkData(preview.toDataURL('image/png'));
+  }, [activeLayers, seed, showTexture, view, visibleStep]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName) || target.isContentEditable)) return;
+      if (view === 'login') return;
+      if (event.code === 'Digit1') { event.preventDefault(); openView('overview'); }
+      else if (event.code === 'Digit2') { event.preventDefault(); openView('studio'); }
+      else if (event.code === 'Digit3') { event.preventDefault(); openView('export'); }
+      else if (event.code === 'Space' && view === 'studio' && !event.repeat) {
+        event.preventDefault();
+        if (playingSteps) setPlayingSteps(false);
+        else { setVisibleStep(0); setPlayingSteps(true); }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [playingSteps, signedIn, view]);
 
   useEffect(() => () => {
-    if (timer.current) window.clearTimeout(timer.current);
-    if (playingTimer.current) window.clearTimeout(playingTimer.current);
-    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-    if (session.current) void session.current.stop();
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
   }, []);
 
-  const selected = SYNTH_MODES.find((item) => item.id === mode)!;
-  const meanPitch = features ? average(features.pitch.filter((value) => value > 0)) : 0;
-  const meanRms = features ? average(features.rms) : 0;
-  const meanZcr = features ? average(features.zcr) : 0;
-  const bars = useMemo(() => waveform(output), [output]);
-  const pitchPoints = useMemo(() => curvePoints(features?.pitch ?? new Float32Array(), 220, 48, true), [features]);
+  const toggleLayer = (key: ArtworkLayerKey) => setActiveLayers((current) => ({ ...current, [key]: !current[key] }));
+  const randomizeSeed = () => setSeed(Math.floor(Math.random() * 9999) + 1);
+  const resetArtwork = () => {
+    setActiveLayers({ ...DEFAULT_LAYERS });
+    setSeed(7);
+    setShowTexture(true);
+    setVisibleStep(ARTWORK_LAYERS.length);
+    setPlayingSteps(false);
+    notify('Artwork settings reset to the original scene.');
+  };
 
-  return <main className={`mouth-app ${view === 'landing' ? 'landing-active' : 'studio-active'}`}>
-    <div className="mouth-stage"><ThreeStage mode={BASE_MODE[mode]} pulse={stagePulse.current}/></div>
-    {view === 'landing' ? <section className="mouth-landing">
-      <header className="mouth-nav"><a className="mouth-brand" href="#home"><span className="brand-icon"><AudioLines size={16}/></span><span><b>MOUTH TO SFX</b><small>ZERO-AI RESYNTHESIZER</small></span></a><span className="local-chip"><i/> 100% LOCAL AUDIO</span></header>
-      <div className="landing-content" id="home"><div className="hero-copy"><div className="kicker"><i/> VOICE IN · SOUND OUT</div><h1>Speak it.<br/><em>Synthesize it.</em></h1><p>Shape a sound with your voice. We extract pitch, energy and texture, then rebuild it as a clean procedural effect—without keeping or uploading your recording.</p><button className="primary-cta" onClick={() => setView('studio')}>Open Studio <ArrowRight size={16}/></button><div className="hero-proof"><span><Check size={13}/> No AI models</span><span><Check size={13}/> No audio upload</span><span><Check size={13}/> Browser-side exports</span></div></div>
-        <div className="hero-orb-label"><span>ACOUSTIC CORE / 001</span><b>VOICE → MATH → SFX</b><small>RMS · YIN f₀ · ZERO-CROSSING RATE</small></div></div>
-      <footer className="mouth-landing-footer"><span>MIC AUDIO IS PROCESSED IN MEMORY AND DISCARDED AFTER ANALYSIS.</span><button onClick={() => setView('studio')}>Try a demo <ArrowRight size={13}/></button></footer>
-    </section> : <section className="mouth-studio">
-      <header className="studio-header"><button className="home-button" onClick={() => setView('landing')}><ArrowLeft size={15}/> Home</button><div className="studio-brand"><AudioLines size={15}/> MOUTH TO SFX</div><button className={`inspect-toggle ${inspector ? 'active' : ''}`} onClick={() => setInspector((value) => !value)}><Activity size={15}/> Inspector</button></header>
-      <nav className="mode-pills" aria-label="Synth modes">{SYNTH_MODES.map((item) => <button key={item.id} className={mode === item.id ? 'active' : ''} onClick={() => chooseMode(item.id)}><span>{item.label}</span><small>{item.subtitle}</small></button>)}</nav>
-      <div className="studio-heading"><div><span className="kicker"><i/> {selected.label.toUpperCase()} / CURVE RESYNTHESIS</span><h1>Turn a voice into a sound.</h1><p>Hold the capture button, speak or vocalize, then release to generate.</p></div><div className="readout-pills"><Telemetry label="PITCH" value={meanPitch ? `${meanPitch.toFixed(0)} Hz` : '—'} /><Telemetry label="LEVEL" value={features ? `${(meanRms * 100).toFixed(1)}%` : '—'} /><Telemetry label="ZCR" value={features ? meanZcr.toFixed(2) : '—'} /></div></div>
-      <div className={`studio-columns ${inspector ? 'with-inspector' : ''}`}>
-        <section className="signal-card panel"><div className="section-label"><span><Waves size={14}/> SIGNAL STRIP</span><span>{features ? `${features.duration.toFixed(2)}s · ${features.source}` : 'WAITING FOR A VOICE'}</span></div><SignalStrip pitch={pitchPoints} waveform={bars} hasFeatures={!!features}/><div className="signal-legend"><span><i className="pitch-dot"/> Raw pitch contour</span><span><i className="wave-dot"/> Resynthesized output</span>{features?.speechCadence && <b className="cadence-tag">SPEECH CADENCE · {features.cadenceHz.toFixed(1)} Hz</b>}</div></section>
-        {inspector && <aside className="inspector-card panel"><div className="section-label"><span><Activity size={14}/> DSP INSPECTOR</span><button onClick={() => setInspector(false)} aria-label="Close inspector"><X size={14}/></button></div><div className="metric-grid"><Metric name="YIN PITCH" value={meanPitch ? `${meanPitch.toFixed(1)} Hz` : '—'}/><Metric name="RMS ENERGY" value={features ? `${(meanRms * 100).toFixed(1)}%` : '—'}/><Metric name="ZERO-CROSSING" value={features ? meanZcr.toFixed(3) : '—'}/><Metric name="TRANSIENTS" value={features ? String(features.transients.length) : '—'}/></div><div className="inspector-bars">{features ? Array.from(features.rms.slice(0, 40), (value, index) => <i key={index} style={{ height: `${Math.max(2, value * 140)}%` }}/>) : <span>Capture a voice to inspect the extracted curves.</span>}</div><p>20 ms frame · 10 ms hop · 80 Hz high-pass · YIN CMNDF</p></aside>}
-      </div>
-      <div className="studio-bottom">
-        <section className="demo-panel panel"><div className="section-label"><span><Sparkles size={14}/> MIC-FREE DEMOS</span><span>PRE-EXTRACTED CURVES</span></div><div className="demo-buttons"><button onClick={() => void loadDemo('woosh-boom')}><span>〰</span> Vwoosh-Boom</button><button onClick={() => void loadDemo('tik-pop')}><span>·</span> Tik-Pop</button><button onClick={() => void loadDemo('hello')}><span>◉</span> Hello Good Morning</button></div></section>
-        <section className="control-panel panel"><div className="control-topline"><span className="section-label"><span><Settings2 size={14}/> SOUND MACROS</span></span><button className="seed-button" onClick={() => { const next = crypto.getRandomValues(new Uint32Array(1))[0]; setSeed(next); if (features) void audition(features, mode, macros, next); }}>SEED <b>{String(seed).padStart(4, '0')}</b> ↻</button></div><div className="macro-grid"><Macro label="Pitch shift" value={macros.pitchShift} min={-12} max={12} step={1} display={`${macros.pitchShift > 0 ? '+' : ''}${macros.pitchShift} st`} onChange={(value) => updateMacro('pitchShift', value)}/><Macro label="Texture / grit" value={macros.texture} min={0} max={1} step={0.01} display={`${Math.round(macros.texture * 100)}%`} onChange={(value) => updateMacro('texture', value)}/><Macro label="Energy" value={macros.energy} min={0.15} max={1} step={0.01} display={`${Math.round(macros.energy * 100)}%`} onChange={(value) => updateMacro('energy', value)}/><Macro label="Space / reverb" value={macros.space} min={0} max={1} step={0.01} display={`${Math.round(macros.space * 100)}%`} onChange={(value) => updateMacro('space', value)}/></div></section>
-      </div>
-      <div className="bottom-dock panel"><div className="record-help"><span className={`record-indicator ${recording ? 'on' : ''}`}/><div><b>{requestingMic ? 'MICROPHONE PERMISSION' : recording ? 'RECORDING YOUR VOICE' : rendering ? 'RESYNTHESIZING…' : features ? 'TAKE READY' : 'READY TO CAPTURE'}</b><small>{requestingMic ? 'Confirm the Android permission prompt…' : recording ? 'Tap again to make your SFX' : 'Tap on phone · hold/Space on desktop · max 6 seconds'}</small></div></div><button className={`capture-button ${recording ? 'recording' : ''}`} disabled={rendering || requestingMic} onPointerDown={handleCapturePointerDown} onPointerUp={handleCapturePointerUp} onPointerCancel={(event) => { if (event.pointerType === 'mouse') void stopCapture(); }} onClick={handleCaptureClick}><span className="capture-icon">{recording ? <Square size={15} fill="currentColor"/> : <Mic size={17}/>}</span><span>{requestingMic ? 'Allow mic access…' : recording ? 'Tap to synthesize' : 'Tap or hold to record'}</span></button><div className="play-export"><button className="play-again" disabled={!output || rendering} onClick={() => output && void playFeatureBuffer(output).then(() => { setPlaying(true); window.setTimeout(() => setPlaying(false), output.duration * 1000); })}>{playing ? <Pause size={15}/> : <Play size={15} fill="currentColor"/>}<span>{playing ? 'Playing' : 'Preview'}</span></button><div className="export-wrap"><button className="export-menu-button" disabled={!features || rendering} onClick={() => setShowExports((value) => !value)}><Download size={14}/> Export <ChevronDown size={13}/></button>{showExports && <div className="export-menu"><button onClick={() => { setShowExports(false); void exportCurrent('mp3'); }}>MP3 · 192 kbps</button><button onClick={() => { setShowExports(false); void exportCurrent('wav'); }}>WAV · 16-bit PCM</button><button onClick={() => { setShowExports(false); void exportCurrent('zip'); }}>4× Variations · ZIP</button><button onClick={() => { setShowExports(false); void exportCurrent('js'); }}><Copy size={12}/> Save JS recipe</button></div>}</div></div></div>
-      <footer className="studio-footnote"><span>ZERO-AI DSP · RECORDING STAYS IN MEMORY · NOT UPLOADED</span><span>SPACE TO RECORD <i/> MODE SWITCH TO RE-SYNTHESIZE</span></footer>
-    </section>}
-    {notice && <div className="mouth-toast" role="status">{notice}</div>}
+  const signIn = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSignedIn(true);
+    setView('overview');
+    notify('Local demo workspace opened. No account was created.');
+  };
+
+  const exportStandalone = async () => {
+    if (!artworkData) {
+      notify('Open Studio first so the current artwork can be rendered.');
+      setView('studio');
+      return;
+    }
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08090a"><title>Canvas 2D Studio — Artwork</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#08090a;color:#f7f8f8;font:14px Inter,system-ui,sans-serif;display:grid;place-items:center;padding:32px}.wrap{width:min(100%,1400px)}header{display:flex;justify-content:space-between;align-items:center;margin:0 0 18px;color:#a8aab2;font-size:12px;letter-spacing:.12em;text-transform:uppercase}header b{color:#f7f8f8}img{display:block;width:100%;height:auto;border:1px solid #ffffff1a;border-radius:14px;box-shadow:0 24px 90px #0009}footer{margin-top:14px;color:#777b84;font-size:11px}</style></head><body><main class="wrap"><header><b>Canvas 2D Studio</b><span>Seed ${seed} · ${showTexture ? 'Texture on' : 'Texture off'}</span></header><img src="${artworkData}" alt="Exported Canvas 2D still-life artwork"><footer>Self-contained artwork export · ${ARTWORK_WIDTH} × ${ARTWORK_HEIGHT} source composition</footer></main></body></html>`;
+    try {
+      const path = await saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'canvas-2d-artwork.html');
+      notify(`Standalone artwork saved: ${path}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'The standalone HTML export could not be saved.');
+    }
+  };
+
+  if (view === 'login') {
+    return <main className="login-screen">
+      <div className="ambient ambient-login" aria-hidden="true" />
+      <header className="auth-topbar"><Brand/><span className="local-badge"><i/>LOCAL DEMO</span></header>
+      <section className="login-stage">
+        <div className="login-copy"><span className="eyebrow"><Sparkles size={13}/> A QUIET SPACE TO MAKE</span><h1>Make the scene<br/><em>your own.</em></h1><p>A focused Canvas 2D workspace for a layered still-life illustration. Tune the seed, reveal the scene step by step, and export a self-contained artwork.</p><div className="login-points"><span><Check size={15}/> Deterministic rendering</span><span><Check size={15}/> Layers stay on your device</span></div></div>
+        <form className="login-card" onSubmit={signIn}>
+          <span className="card-mark"><Command size={18}/></span><div className="login-card-heading"><h2>Welcome to the studio</h2><p>Enter a display email to open the local demo workspace.</p></div>
+          <label className="field-label" htmlFor="studio-email">Email address</label><input id="studio-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+          <button className="primary-button full-button" type="submit">Continue to workspace <ArrowRight size={15}/></button>
+          <p className="local-note"><span/>This is a local demo gate—not real authentication. No account or server request is made.</p>
+        </form>
+      </section>
+      <footer className="auth-footer"><span>CANVAS 2D STUDIO <i/> PRIVATE BY DEFAULT</span><span>DESIGNED FOR THE DETAILS</span></footer>
+      {notice && <div className="toast" role="status">{notice}</div>}
+    </main>;
+  }
+
+  return <main className="app-shell">
+    <div className="ambient" aria-hidden="true" />
+    <Sidebar view={view} openView={openView} email={email} onSignOut={() => { setSignedIn(false); setView('login'); }} />
+    <section className="workspace-main">
+      <header className="workspace-topbar">
+        <div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><b>{view === 'overview' ? 'Overview' : view === 'studio' ? 'Canvas Studio' : 'Export'}</b></div>
+        <div className="topbar-right"><span className="local-badge"><i/>LOCAL SESSION</span><span className="avatar">{(email.trim()[0] || 'C').toUpperCase()}</span></div>
+      </header>
+      {view === 'overview' && <section className="page-content overview-page">
+        <div className="page-heading"><div><span className="eyebrow"><i/> YOUR WORKSPACE</span><h1>Canvas, ready when you are.</h1><p>A small, deliberate workflow from the first reference to a publishable still life.</p></div><button className="primary-button" onClick={() => { setVisibleStep(ARTWORK_LAYERS.length); openView('studio'); }}>Open Canvas Studio <ArrowRight size={15}/></button></div>
+        <div className="overview-stats"><div className="stat-item"><small>ARTBOARD</small><b>2576 <span>×</span> 1449</b></div><div className="stat-item"><small>DRAWING LAYERS</small><b>08 <span>layers</span></b></div><div className="stat-item"><small>RENDER MODE</small><b>Canvas 2D <span>· local</span></b></div><div className="stat-note"><span className="status-dot"/> Draft autosaved in this session</div></div>
+        <div className="section-heading"><div><span className="eyebrow">THE PROCESS</span><h2>Seven steps to a finished scene</h2></div><span className="section-counter">01—07</span></div>
+        <div className="step-grid">{STEPS.map((step, index) => <button className="step-card" key={step.title} onClick={() => { setVisibleStep(index === 6 ? ARTWORK_LAYERS.length : Math.min(index + 1, ARTWORK_LAYERS.length)); openView(index === 6 ? 'export' : 'studio'); }}><div className="step-card-top"><span className="step-index">{String(index + 1).padStart(2, '0')}</span><span className="step-card-icon">{index === 6 ? <Download size={16}/> : index === 2 ? <Layers size={16}/> : <Sparkles size={16}/>}</span></div><small className="step-tag">{step.tag}</small><h3>{step.title}</h3><p>{step.description}</p><span className="step-link">{index === 6 ? 'Open export' : 'Open in studio'} <ArrowRight size={13}/></span></button>)}</div>
+        <div className="overview-footer"><span><Keyboard size={14}/> Keyboard shortcuts</span><kbd>1</kbd><span>Overview</span><kbd>2</kbd><span>Studio</span><kbd>3</kbd><span>Export</span><kbd>Space</kbd><span>Play steps</span></div>
+      </section>}
+
+      {view === 'studio' && <section className="page-content studio-page">
+        <div className="page-heading studio-page-heading"><div><button className="back-link" onClick={() => openView('overview')}><ArrowLeft size={13}/> Back to overview</button><h1>Canvas Studio</h1><p>Compose the still life with a deterministic Canvas 2D renderer.</p></div><div className="heading-actions"><button className="quiet-button" onClick={resetArtwork}><RotateCcw size={14}/> Reset</button><button className="primary-button" onClick={() => { openView('export'); }}><Download size={14}/> Export artwork</button></div></div>
+        <div className="editor-layout">
+          <section className="canvas-column">
+            <div className="canvas-toolbar"><div className="toolbar-title"><span className="live-dot"/><b>STILL LIFE / UNTITLED</b><span className="toolbar-divider"/> <span>2576 × 1449</span></div><div className="canvas-tools"><span className="tool-status"><span/> AUTO-FIT</span><button className="icon-button" aria-label="Reset artwork" title="Reset artwork" onClick={resetArtwork}><Maximize2 size={15}/></button></div></div>
+            <div className="canvas-host"><canvas ref={canvasRef} className="artwork-canvas" aria-label="Overhead still-life composition with bedsheet, phone, box, charging cable, tea cup and biscuits" /></div>
+            <div className="canvas-caption"><span><span className="render-bullet"/> Canvas 2D renderer <i/> local-only</span><span>{Object.values(activeLayers).filter(Boolean).length} / 8 layers visible <i/> seed {seed}</span></div>
+            <div className="step-player"><div className="player-copy"><span className="eyebrow">STEP-BY-STEP BUILD</span><b>{visibleStep === 0 ? 'Scene hidden' : `${Math.min(visibleStep, 8)} of 8 · ${ARTWORK_LAYERS[Math.min(Math.max(visibleStep - 1, 0), 7)].label}`}</b></div><div className="player-controls"><button className="player-button" onClick={() => { if (playingSteps) setPlayingSteps(false); else { setVisibleStep(0); setPlayingSteps(true); } }}><span>{playingSteps ? <Pause size={14}/> : <Play size={14} fill="currentColor"/>}</span>{playingSteps ? 'Pause build' : 'Play step-by-step'}</button><div className="step-dots" aria-label={`Build step ${visibleStep} of 8`}>{ARTWORK_LAYERS.map((layer, index) => <button key={layer.key} title={`${index + 1}: ${layer.label}`} aria-label={`Show through step ${index + 1}`} className={index < visibleStep ? 'done' : ''} onClick={() => { setPlayingSteps(false); setVisibleStep(index + 1); }} />)}</div></div></div>
+          </section>
+          <aside className="inspector-panel">
+            <div className="inspector-heading"><div><span className="eyebrow">INSPECTOR</span><h2>Scene controls</h2></div><span className="inspector-count">{Object.values(activeLayers).filter(Boolean).length}/8</span></div>
+            <div className="inspector-section"><div className="panel-label"><span>LAYERS</span><button className="text-button" onClick={() => setActiveLayers({ ...DEFAULT_LAYERS })}>Show all</button></div><div className="layer-list">{ARTWORK_LAYERS.map((layer, index) => <div className={`layer-row ${activeLayers[layer.key] ? '' : 'muted'}`} key={layer.key}><span className="layer-number">{String(index + 1).padStart(2, '0')}</span><span className="layer-swatch" data-layer={layer.key}/><span className="layer-name">{layer.label}</span><button className="visibility-button" title={`${activeLayers[layer.key] ? 'Hide' : 'Show'} ${layer.label}`} aria-label={`${activeLayers[layer.key] ? 'Hide' : 'Show'} ${layer.label}`} aria-pressed={activeLayers[layer.key]} onClick={() => toggleLayer(layer.key)}>{activeLayers[layer.key] ? <Eye size={15}/> : <EyeOff size={15}/>}</button></div>)}</div></div>
+        <div className="inspector-section seed-section"><div className="panel-label"><span>SEED</span><button className="text-button" onClick={randomizeSeed}><Shuffle size={12}/> Randomize</button></div><div className="seed-value"><b>{String(seed).padStart(4, '0')}</b><span>Deterministic variation</span></div><input className="range-control" type="range" min="1" max="9999" value={seed} onChange={(event) => setSeed(Number(event.target.value))} aria-label="Artwork seed" style={{ '--range-progress': `${((seed - 1) / 9998) * 100}%` } as CSSProperties}/><div className="range-labels"><span>1</span><span>9999</span></div></div>
+            <div className="inspector-section texture-section"><div><span className="panel-label-text">Surface texture</span><small>Fabric grain & biscuit crumbs</small></div><button className={`switch ${showTexture ? 'on' : ''}`} role="switch" aria-checked={showTexture} aria-label="Toggle surface texture" onClick={() => setShowTexture((current) => !current)}><span/></button></div>
+            <div className="inspector-footnote"><span className="status-dot"/>Rendering stays in this browser</div>
+          </aside>
+        </div>
+      </section>}
+
+      {view === 'export' && <section className="page-content export-page">
+        <div className="page-heading"><div><button className="back-link" onClick={() => openView('overview')}><ArrowLeft size={13}/> Back to overview</button><h1>Export your artwork</h1><p>Package the current composition as one portable, self-contained HTML file.</p></div><button className="quiet-button" onClick={() => openView('studio')}><Layers size={14}/> Edit layers</button></div>
+        <div className="export-layout"><div className="export-preview-card"><div className="preview-top"><span><span className="live-dot"/> LIVE PREVIEW</span><span>HTML / SINGLE FILE</span></div>{artworkData ? <img className="export-preview" src={artworkData} alt="Preview of your current still-life artwork"/> : <div className="preview-empty"><Sparkles size={24}/><p>Open the studio to render your composition.</p><button className="quiet-button" onClick={() => openView('studio')}>Open Studio <ArrowRight size={14}/></button></div>}<div className="preview-details"><div><small>ARTBOARD</small><b>2576 × 1449</b></div><div><small>SEED</small><b>{seed}</b></div><div><small>TEXTURE</small><b>{showTexture ? 'Enabled' : 'Disabled'}</b></div></div></div>
+          <aside className="export-details"><span className="export-icon"><Download size={19}/></span><span className="eyebrow">READY TO PUBLISH</span><h2>A portable piece of the studio.</h2><p>Your export is one HTML file with the current image embedded. It opens directly in a browser without a server, fonts, or external dependencies.</p><ul><li><Check size={14}/> Current layer visibility preserved</li><li><Check size={14}/> Seed {seed} and texture state included</li><li><Check size={14}/> PNG artwork embedded in the HTML</li></ul><button className="primary-button full-button" onClick={() => void exportStandalone()} disabled={!artworkData}><Download size={15}/> Download artwork.html</button><small className="export-privacy">No account, upload, or external service required.</small></aside></div>
+      </section>}
+      <footer className="workspace-footer"><span>CANVAS 2D STUDIO <i/> LOCAL RENDERING</span><span><kbd>1</kbd> Overview <kbd>2</kbd> Studio <kbd>3</kbd> Export <kbd>Space</kbd> Play build</span></footer>
+    </section>
+    {notice && <div className="toast" role="status">{notice}</div>}
   </main>;
 }
 
-function average(values: Float32Array | number[]) { let sum = 0; for (const value of values) sum += value; return values.length ? sum / values.length : 0; }
-function waveform(buffer: AudioBuffer | null) {
-  if (!buffer) return [];
-  const data = buffer.getChannelData(0);
-  const size = Math.max(1, Math.floor(data.length / 60));
-  return Array.from({ length: 60 }, (_, index) => {
-    let peak = 0;
-    for (let i = index * size; i < Math.min(data.length, (index + 1) * size); i++) peak = Math.max(peak, Math.abs(data[i]));
-    return peak;
-  });
+function Brand() {
+  return <a className="brand-lockup" href="#workspace" onClick={(event) => event.preventDefault()}><span className="brand-symbol"><Command size={17}/></span><span><b>CANVAS</b><small>2D STUDIO</small></span></a>;
 }
-function curvePoints(values: Float32Array, width: number, height: number, normalized: boolean) {
-  if (!values.length) return '';
-  const voiced = Array.from(values).filter((value) => value > 0);
-  const min = normalized ? Math.min(...voiced, 80) : 0;
-  const max = normalized ? Math.max(...voiced, 900) : 1;
-  return Array.from(values, (value, index) => `${(index / Math.max(1, values.length - 1) * width).toFixed(1)},${(height - (normalized ? (value - min) / (max - min) : value) * (height - 4) - 2).toFixed(1)}`).join(' ');
+
+function Sidebar({ view, openView, email, onSignOut }: { view: View; openView: (view: View) => void; email: string; onSignOut: () => void }) {
+  return <aside className="sidebar"><Brand/><div className="workspace-switcher"><span className="workspace-avatar">C</span><span><b>Personal workspace</b><small>Local session</small></span><span className="switcher-caret">⌄</span></div><div className="sidebar-label">WORKSPACE</div><nav className="side-navigation" aria-label="Workspace navigation"><button className={view === 'overview' ? 'active' : ''} onClick={() => openView('overview')}><LayoutDashboard size={16}/> Overview <kbd>1</kbd></button><button className={view === 'studio' ? 'active' : ''} onClick={() => openView('studio')}><Layers size={16}/> Canvas Studio <kbd>2</kbd></button><button className={view === 'export' ? 'active' : ''} onClick={() => openView('export')}><Download size={16}/> Export <kbd>3</kbd></button></nav><div className="sidebar-bottom"><div className="sidebar-info"><span className="info-glyph"><Sparkles size={14}/></span><span><b>Local-first workspace</b><small>Your art stays on this device.</small></span></div><button className="user-menu" title={`Signed in as ${email}`} onClick={onSignOut}><span className="avatar">{(email.trim()[0] || 'C').toUpperCase()}</span><span><b>{email || 'Creator'}</b><small>Local demo session</small></span><span className="user-caret">···</span></button></div></aside>;
 }
-function SignalStrip({ pitch, waveform, hasFeatures }: { pitch: string; waveform: number[]; hasFeatures: boolean }) {
-  return <div className="signal-graphs"><div className="graph-row"><span>PITCH</span><svg viewBox="0 0 220 48" preserveAspectRatio="none"><path className="graph-grid" d="M0 12H220M0 24H220M0 36H220"/><polyline className="pitch-line" points={pitch}/></svg></div><div className="graph-row"><span>SFX</span><div className="wave-bars">{(hasFeatures ? waveform : Array.from({ length: 60 }, () => 0)).map((value, index) => <i key={index} style={{ height: `${Math.max(2, value * 100)}%` }}/>)}</div></div>{!hasFeatures && <div className="empty-signal">Your voice’s pitch trace and generated waveform will appear here.</div>}</div>;
-}
-function Telemetry({ label, value }: { label: string; value: string }) { return <div className="telemetry"><small>{label}</small><b>{value}</b></div>; }
-function Metric({ name, value }: { name: string; value: string }) { return <div className="metric"><small>{name}</small><b>{value}</b></div>; }
-function Macro({ label, value, min, max, step, display, onChange }: { label: string; value: number; min: number; max: number; step: number; display: string; onChange: (value: number) => void }) { return <label className="macro"><span><b>{label}</b><code>{display}</code></span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}/></label>; }
