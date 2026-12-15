@@ -1,4 +1,58 @@
-import {useEffect,useRef} from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import {getAnalyser,type Mode} from './audio';
-export default function ThreeStage({mode,pulse=0}:{mode:Mode;pulse:number}){const host=useRef<HTMLDivElement>(null),live=useRef({mode,pulse});live.current={mode,pulse};useEffect(()=>{const el=host.current;if(!el)return;let renderer:THREE.WebGLRenderer;try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});}catch{return;}renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(el.clientWidth,el.clientHeight);renderer.setClearColor(0,0);const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.1,50);camera.position.z=5.7;const geo=new THREE.IcosahedronGeometry(1.05,5),mat=new THREE.MeshPhysicalMaterial({color:0x8389ed,metalness:.18,roughness:.16,transmission:.38,thickness:.9,clearcoat:1,clearcoatRoughness:.1,transparent:true,opacity:.88});const orb=new THREE.Mesh(geo,mat);scene.add(orb);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,.008,8,180),new THREE.MeshBasicMaterial({color:0xa3a7ff,transparent:true,opacity:.34}));ring.rotation.x=1.05;ring.rotation.y=.32;scene.add(ring);const ring2=new THREE.Mesh(new THREE.TorusGeometry(1.88,.005,6,160),new THREE.MeshBasicMaterial({color:0x9a7fe6,transparent:true,opacity:.22}));ring2.rotation.x=.63;ring2.rotation.y=-.4;scene.add(ring2);const light=new THREE.PointLight(0xb8c4ff,18,9);light.position.set(2,2,3);scene.add(light,new THREE.AmbientLight(0x8e96ff,1.2));const dustGeo=new THREE.BufferGeometry(),pos=new Float32Array(260*3);for(let i=0;i<260;i++){pos[i*3]=(Math.random()-.5)*6;pos[i*3+1]=(Math.random()-.5)*4;pos[i*3+2]=(Math.random()-.5)*2;}dustGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xb1b3ff,size:.018,transparent:true,opacity:.52}));scene.add(dust);el.replaceChildren(renderer.domElement);let w=0;const freq=new Uint8Array(64);const resize=new ResizeObserver(()=>{const width=Math.max(1,el.clientWidth),height=Math.max(1,el.clientHeight);renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();});resize.observe(el);let raf=0;const start=performance.now();const tick=(now:number)=>{raf=requestAnimationFrame(tick);const t=(now-start)/1000, a=getAnalyser();let level=.025+Math.sin(t*1.4)*.014;if(a){a.getByteFrequencyData(freq);level=freq.slice(0,12).reduce((s,v)=>s+v,0)/12/255;}const current=live.current;const colors:Record<Mode,number>={ui:0x858af0,game:0x68b7c7,animation:0xa77ce5};mat.color.lerp(new THREE.Color(colors[current.mode]),.035);orb.rotation.y=t*.12+current.pulse*.12;orb.rotation.x=Math.sin(t*.18)*.13;const scale=1+level*.24+current.pulse*.05;orb.scale.setScalar(scale);ring.rotation.z=t*.08;ring2.rotation.z=-t*.06;dust.rotation.y=t*.018;light.intensity=12+level*24;renderer.render(scene,camera);};tick(performance.now());const onPointer=(e:PointerEvent)=>{const r=el.getBoundingClientRect();orb.rotation.y+=(e.clientX-r.left-r.width/2)/r.width*.05;};el.addEventListener('pointermove',onPointer);return()=>{cancelAnimationFrame(raf);resize.disconnect();el.removeEventListener('pointermove',onPointer);geo.dispose();mat.dispose();ring.geometry.dispose();(ring.material as THREE.Material).dispose();ring2.geometry.dispose();(ring2.material as THREE.Material).dispose();dustGeo.dispose();(dust.material as THREE.Material).dispose();renderer.dispose();renderer.domElement.remove();};},[]);return <div ref={host} className="three-stage" aria-label="Sound-reactive 3D preview"/>;}
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { ArrowDownToLine, Maximize2 } from 'lucide-react';
+
+export default function SceneViewport({ playing, preset, duration, onToast }: { playing: boolean; preset: string; duration: number; onToast: (message: string) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const live = useRef({ playing, preset, duration });
+  const [ready, setReady] = useState(false);
+  live.current = { playing, preset, duration };
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+    catch { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, el.clientWidth / Math.max(1, el.clientHeight), .1, 100);
+    camera.position.set(3.5, 2.5, 5.4);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = .07; controls.target.set(0, .55, 0); controls.minDistance = 2.3; controls.maxDistance = 10;
+    scene.add(new THREE.HemisphereLight(0xbac6ff, 0x191a22, 2.0));
+    const key = new THREE.DirectionalLight(0xf4f2ff, 3.5); key.position.set(3, 5, 4); scene.add(key);
+    const rim = new THREE.PointLight(0x777fff, 8, 9); rim.position.set(-3, 2, -2); scene.add(rim);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: .8, metalness: .1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.045; scene.add(floor);
+    const grid = new THREE.GridHelper(10, 32, 0x34374a, 0x20212b); grid.position.y = -.035; (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = .4; scene.add(grid);
+    const object = new THREE.Group(); scene.add(object);
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x7888e9, metalness: .22, roughness: .25, clearcoat: .82, clearcoatRoughness: .16 });
+    const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.92, 4), bodyMat); body.position.y = .85; object.add(body);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.68, .035, 12, 100), new THREE.MeshStandardMaterial({ color: 0xc5c9ff, metalness: .65, roughness: .24, emissive: 0x343b83, emissiveIntensity: .45 })); band.position.y = .86; band.rotation.x = Math.PI / 2.3; object.add(band);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .008, 6, 140), new THREE.MeshBasicMaterial({ color: 0x929aff, transparent: true, opacity: .4 })); ring.rotation.x = 1.08; ring.position.y = .75; object.add(ring);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(.82, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .22 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.028; scene.add(shadow);
+    const resize = new ResizeObserver(() => { const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }); resize.observe(el);
+    el.replaceChildren(renderer.domElement); setReady(true);
+    let raf = 0; const start = performance.now();
+    const reset = () => { camera.position.set(3.5, 2.5, 5.4); controls.target.set(0, .55, 0); controls.update(); };
+    window.addEventListener('scene-reset', reset);
+    const tick = (now: number) => { raf = requestAnimationFrame(tick); const t = (now - start) / 1000; const state = live.current; const phase = (t % state.duration) / state.duration * Math.PI * 2; let bounce = 0;
+      if (state.playing) { if (state.preset.includes('bounce')) bounce = Math.abs(Math.sin(phase * 1.5)) * .22; else if (state.preset.includes('squash')) bounce = Math.sin(phase) * .13; else if (state.preset.includes('Orbit')) { object.rotation.y = t * .65; } else if (state.preset.includes('Turntable')) object.rotation.y = t * .5; else bounce = Math.sin(phase * 2) * .1; }
+      if (!state.preset.includes('Turntable') && !state.preset.includes('Orbit')) object.rotation.y += ((state.playing ? Math.sin(t * .45) * .16 : 0) - object.rotation.y) * .035;
+      body.position.y = .85 + bounce; const squash = state.playing && state.preset.includes('squash') ? 1 - Math.max(0, Math.sin(phase)) * .12 : 1; body.scale.set(1 + (1 - squash) * .6, squash, 1 + (1 - squash) * .6); band.position.y = .86 + bounce; ring.position.y = .75 + bounce; ring.rotation.z = t * .12; shadow.scale.setScalar(1 - bounce * .25); controls.update(); renderer.render(scene, camera); };
+    tick(performance.now());
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scene-reset', reset); resize.disconnect(); controls.dispose(); body.geometry.dispose(); bodyMat.dispose(); band.geometry.dispose(); (band.material as THREE.Material).dispose(); ring.geometry.dispose(); (ring.material as THREE.Material).dispose(); floor.geometry.dispose(); (floor.material as THREE.Material).dispose(); shadow.geometry.dispose(); (shadow.material as THREE.Material).dispose(); grid.geometry.dispose(); (grid.material as THREE.Material).dispose(); renderer.dispose(); renderer.domElement.remove(); };
+  }, []);
+  const exportGlb = () => {
+    const scene = new THREE.Scene(); const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.92, 4), new THREE.MeshStandardMaterial({ color: 0x7888e9, metalness: .22, roughness: .25 })); body.position.y = .85; group.add(body);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.68, .035, 12, 100), new THREE.MeshStandardMaterial({ color: 0xc5c9ff, metalness: .65, roughness: .24 })); band.position.y = .86; band.rotation.x = Math.PI / 2.3; group.add(band); scene.add(group);
+    new GLTFExporter().parse(scene, result => { const blob = new Blob([result as ArrayBuffer], { type: 'model/gltf-binary' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ghost-canvas-procedural-preview.glb'; a.click(); URL.revokeObjectURL(a.href); onToast('Procedural preview exported as GLB.'); }, err => { console.error(err); onToast('GLB export failed.'); }, { binary: true });
+  };
+  return <div className="scene-viewport" ref={host} aria-label="Interactive 3D scene viewport"><div className="viewport-overlay"><span className="axis-label">X <i/> Y <b/> Z <em/></span><span className="object-label">SCENE OBJECT&nbsp; / &nbsp;PROXY MESH</span></div><div className="viewport-actions"><button onClick={exportGlb} title="Export GLB"><ArrowDownToLine size={14}/></button><button onClick={() => window.dispatchEvent(new Event('scene-reset'))} title="Reset view"><Maximize2 size={14}/></button></div>{!ready && <div className="webgl-fallback"><span className="fallback-shape"/><small>WebGL unavailable · showing scene preview</small></div>}</div>;
+}

@@ -1,30 +1,28 @@
-# Mouth to SFX — Architecture
+# Ghost Canvas 2D Studio — Architecture
 
 ## Product direction
 
-A browser-only, zero-AI voice-to-SFX resynthesizer. It reuses the prior app's dark precision visual language—obsidian canvas, soft indigo light, translucent panels, and a persistent acoustic core—while replacing preset sound design with record-once, switch-modes, and synthesize-from-curves workflow.
+A dark, precise photo-to-animated-scene workspace. The primary user journey is workspace → capture photos → inspect a scene → preview procedural motion → export. The application shell uses a graphite canvas, indigo accents, hairline borders, restrained motion, and responsive layouts.
 
-## Design system
+## Current front-end
 
-- **Canvas/surfaces:** `#08090A`, soft central indigo ambient light, translucent glass panels, thin white hairlines.
-- **Typography:** clean sans-serif for controls and headings; monospace for pitch, level, ZCR, duration and seed readouts.
-- **Studio:** five target modes (Sci-Fi, Droid/NPC, UI Pop, Metal/Impact, Whoosh); central dual signal strip; optional DSP inspector; four macros (Pitch Shift, Texture/Grit, Energy, Space/Reverb); hold-to-record dock and local export menu.
-- **Access and privacy:** the mic button and Space key begin capture; release stops it, with an upper limit of six seconds. Capture is mono and in-memory. The user gets no raw-mic monitor by default, preventing feedback. Recording data is discarded after feature extraction; only numeric curves are retained in app state.
-- **Motion:** the Three.js canvas remains mounted across landing and studio views. Reduced-motion preferences are respected by CSS.
+- **Runtime:** React 18, TypeScript, Vite, Three.js and lucide-react. The Android wrapper remains Capacitor 8.
+- **App surface:** `src/App.tsx` owns workspace navigation, local project metadata, multi-file capture state, progress feedback, command palette, scene inspector controls and timeline presentation.
+- **3D viewport:** `src/ThreeStage.tsx` creates a low-poly procedural sample object, studio lights, floor/grid and OrbitControls. Elastic bounce, squash, orbit and turntable presets are deterministic client-side previews. The GLB download exports a static procedural proxy—not the uploaded object, reconstructed geometry, or an animated GLB.
+- **Styling:** `src/style.css` contains the Linear-inspired token layer, layout, responsive breakpoints, transitions and reduced-motion fallback.
+- **Persistence:** project titles, image counts, and status are written to browser `localStorage`. Uploaded files are object URLs held in memory and revoked when the component state changes/unmounts; source image bytes are not sent to a service.
 
-## Audio architecture
+## Current limitations and security boundary
 
-- `src/dsp/micRecorder.ts` requests microphone access with echo cancellation, noise suppression and auto gain disabled; applies an 80 Hz high-pass filter; records mono PCM; trims quiet leading/trailing samples; and closes its capture context.
-- `src/dsp/featureExtractor.ts` is pure TypeScript. It analyzes 20 ms frames at 10 ms hops to produce RMS energy, YIN CMNDF pitch estimates (80–900 Hz), zero-crossing rate, transient timestamps and a simple speech-cadence estimate. Pitch tracks are median-smoothed.
-- `src/dsp/resynthesizer.ts` maps those curves to a tonal oscillator, a ZCR-driven filtered-noise layer, transient accents, filter automation, mild waveshaping, compressor and adjustable delay/reverb. The same `renderFromCurves` recipe serves OfflineAudioContext preview and export rendering.
-- `src/dsp/featureExporters.ts` renders PCM16 WAV, browser-side MP3 using the checked-in LAME bundle, four deterministic WAV variants in a JSZip archive, and a compact JavaScript recipe containing extracted features—not raw microphone audio.
-- Mic-free, pre-extracted demo curves are generated in `featureExtractor.ts`, and use the exact same resynthesis/export pipeline.
-- The pre-existing preset engine remains in `src/audio.ts` for compatibility and tests, but is not the Mouth-to-SFX product flow.
+There is no backend in this build. Login, JWT, account isolation, cloud synchronization, persistent file storage, reconstruction jobs, WebSocket/SSE progress, ArUco pose estimation, silhouette carving, texture baking, and server-side GLB creation are not implemented. The capture progress meter is a local prototype interaction, not a reconstruction job. The user interface labels these boundaries rather than implying otherwise.
 
-## Runtime and packaging
+## Roadmap for real reconstruction
 
-React + TypeScript + Vite provide the app shell; Three.js provides one persistent visual stage; native Web Audio performs capture, processing, playback and offline rendering. Capacitor 8 wraps the same locally bundled web app for Android. No server, account, AI inference or audio upload is required. Browser microphone use requires HTTPS (or localhost) and permission.
+1. Add a FastAPI service and database models for users, projects, and animation settings; use a maintained password hashing library and signed access/refresh tokens. Keep secrets outside the repository, enforce ownership at every API boundary, and prefer HTTP-only refresh cookies with CSRF protections.
+2. Add upload validation, file-size/count limits, private storage, cleanup policy, and job state/events. Generate a printable calibrated ArUco board.
+3. Implement and test camera calibration/pose estimation, segmentation, multi-view visual-hull carving, surface extraction/smoothing, and texture projection as separately observable pipeline steps. Surface ambiguous calibration or segmentation as errors, not successful scans.
+4. Persist animation parameters and timeline keyframes, then verify animation-capable export. Static GLB export must not be described as a baked animation.
 
 ## Quality checks
 
-Run `pnpm test` and `pnpm build`. Keep audio capture limited to six seconds, ensure permissions and quiet-take errors are surfaced, avoid abrupt gain changes, and verify WAV/MP3/ZIP/JS export from both mic and demo features.
+Run `pnpm test` and `pnpm build`. Legacy DSP tests remain because the audio product modules are retained for compatibility; they do not verify the Ghost Canvas workflow. Add browser interaction and reconstruction-service tests as those systems are implemented.

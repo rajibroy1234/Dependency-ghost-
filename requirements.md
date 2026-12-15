@@ -1,19 +1,26 @@
-# Product Requirements — Mouth to SFX
+# Product Requirements — Ghost Canvas 2D Studio
 
-## Core experience
+## Product goal
 
-Mouth to SFX is a local-first voice-to-sound-effects resynthesizer. The user records one short vocal gesture (1–6 seconds), releases, and hears a procedural SFX derived from its numerical features. Capture is mono browser PCM, with echo cancellation, noise suppression and automatic gain control disabled where supported, an 80 Hz high-pass filter and quiet-edge trimming. No live microphone monitoring is enabled by default.
+Provide a calm, responsive, Linear-inspired desktop/mobile studio for organizing photo-to-scene projects and previewing procedural 3D animation. The first experience should clearly distinguish actual functionality from planned server-side reconstruction.
 
-The pure TypeScript analysis layer processes 20 ms frames at 10 ms hops and extracts RMS energy, YIN pitch (80–900 Hz), zero-crossing rate, transient times and speech cadence. The source recording is discarded after analysis; only feature curves remain in app state. The five mode pills are Sci-Fi, Droid/NPC, UI Pop, Metal/Impact and Whoosh. Switching modes resynthesizes the same take without requiring another recording.
+## Implemented front-end behavior
 
-The feature-driven resynthesizer uses native Web Audio nodes and automation curves. RMS drives amplitude, YIN pitch drives tonal synthesis, ZCR drives filtered noise, and transients trigger impact accents. It applies a compressor and gain ramps to avoid clipping and clicks. The studio presents a persistent Three.js acoustic core, raw voice pitch contour, generated SFX waveform, an optional DSP inspector, and exactly four macros: Pitch Shift, Texture/Grit, Energy and Space/Reverb.
+- Workspace dashboard with local project list, project cards, status and a command palette (Ctrl/Cmd+K).
+- New capture form accepts image files, supports drag/drop and browse, validates image MIME types and caps a project at 30 photos. Files are displayed as in-memory thumbnails and removed when the component leaves its capture state.
+- Current capture action creates local project metadata and opens an editor preview. The progress display is prototype-only; it does not represent server processing.
+- Editor shows a Three.js proxy mesh with orbit controls, object/scene tree, transform fields, animation preset controls, duration slider, timeline/keyframe presentation, and static procedural-proxy GLB download.
+- Responsive sidebar/layout and reduced-motion CSS support.
+- Project metadata persists in browser `localStorage`; there is no user account or remote storage.
 
-Three pre-extracted demos (“Vwoosh-Boom”, “Tik-Pop”, “Hello Good Morning”) work without a microphone and exercise the same synthesis and export pipeline. Users may export 16-bit WAV, 192 kbps MP3, a ZIP containing four deterministic variations, and a compact standalone JavaScript recipe. Export only synthesized output and numeric features; never raw microphone samples. Keep the dark precision visual system, responsive mobile layout and reduced-motion support. No backend, authentication, AI inference, account, upload or external audio service is needed.
+## Explicitly not implemented
 
-## Privacy, permissions and failure handling
+The current app does not contain backend/API integration, JWT login, bcrypt/password storage, SQLite/PostgreSQL persistence, photo upload to a server, ArUco board PDF, camera calibration/pose estimation, segmentation, Octree/voxel space carving, Marching Cubes reconstruction, photo-texture baking, WebSocket/SSE reconstruction jobs, saved animation records, or scan-derived/animated GLB export. Do not claim the procedural proxy is a result reconstructed from uploaded photos.
 
-Explain that capture stays in memory and is not uploaded. Request the microphone only after the explicit record gesture. Surface denied permission, unsupported media devices, insecure-context, empty/very quiet capture and rendering/export failures in an accessible status message. Stop input tracks immediately at release or the six-second cap. Do not play raw microphone audio to speakers. Browser mic access requires HTTPS or localhost; Android may also require the user to grant microphone permission.
+## Planned technical direction
+
+FastAPI + a maintained JWT/password-hashing stack and database; private project/photo storage; validated upload/job lifecycle; classical OpenCV/NumPy/scikit-image/trimesh processing; calibrated multi-view space carving and surface extraction; Three.js editor with persisted animation tracks; tested GLB export. Reconstruction quality and supportable claims must be evaluated with real calibrated multi-view captures.
 
 ## Packaging and checks
 
-Keep the app buildable for web and Capacitor Android under Node.js 22 / pnpm 11.25.0. Verify DSP tests with `pnpm test` and run `pnpm build`.
+Keep the application buildable for web and Capacitor Android with Node.js 22 / pnpm 11.25.0. Run `pnpm test` and `pnpm build`. Existing audio/DSP tests cover retained legacy modules, not the new studio; create targeted capture, editor, export, API, and reconstruction tests as those features mature.
