@@ -19,6 +19,40 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate Android API server URL
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          value = os.environ.get("VITE_API_BASE_URL", "").strip()
+          if not value:
+              raise SystemExit(
+                  "VITE_API_BASE_URL is empty. Set it in GitHub repository "
+                  "Settings > Secrets and variables > Actions > Variables, "
+                  "then rebuild the APK. Use the reachable HTTPS API origin "
+                  "(for example https://api.example.com), without /api."
+              )
+
+          parsed = urlsplit(value)
+          if (
+              parsed.scheme != "https"
+              or not parsed.hostname
+              or parsed.username
+              or parsed.password
+              or parsed.path not in ("", "/")
+              or parsed.query
+              or parsed.fragment
+          ):
+              raise SystemExit(
+                  "VITE_API_BASE_URL must be a valid HTTPS API origin without "
+                  "a path, query, or fragment (for example https://api.example.com)."
+              )
+          PY
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
