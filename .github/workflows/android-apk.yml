@@ -13,9 +13,25 @@ permissions:
 jobs:
   build-web-and-android:
     runs-on: ubuntu-latest
+    env:
+      VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install reconstruction API dependencies
+        run: python -m pip install -r backend/requirements-api.txt
+
+      - name: Test reconstruction API and pipeline
+        env:
+          JWT_SECRET: test-only-secret-with-enough-entropy
+          PYTHONPATH: backend
+        run: python -m pytest -q backend/tests
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4

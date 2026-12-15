@@ -5,6 +5,15 @@ android/.gradle/
 android/local.properties
 android/**/build/
 artifacts/
+*.db
+*.db-shm
+*.db-wal
 .env
 .env.local
 .env.*.local
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.db
+backend/private_storage/
+private_storage/
