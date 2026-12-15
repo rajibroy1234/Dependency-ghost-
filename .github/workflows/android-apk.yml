@@ -72,7 +72,7 @@ jobs:
           printf '%s\n' "$badging" | grep -F "package: name='com.rajibroy.sfxstudio'"
           printf '%s\n' "$badging" | grep -Fx "sdkVersion:'24'"
           printf '%s\n' "$badging" | grep -Fx "targetSdkVersion:'36'"
-          printf '%s\n' "$badging" | grep -F "versionCode='2' versionName='1.1'"
+          printf '%s\n' "$badging" | grep -F "versionCode='3' versionName='1.2'"
           permissions=$("$aapt" dump permissions "$apk")
           printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.RECORD_AUDIO'"
           printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'"

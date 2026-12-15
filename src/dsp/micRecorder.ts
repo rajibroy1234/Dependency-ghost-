@@ -1,9 +1,18 @@
+import { isAndroidApp, startAndroidRecording } from '../nativeAndroid.ts';
+
 export type RecordingSession = {
   sampleRate: number;
   stop: () => Promise<Float32Array>;
 };
 
 export async function startRecording(): Promise<RecordingSession> {
+  if (isAndroidApp()) {
+    const nativeSession = await startAndroidRecording();
+    return {
+      sampleRate: nativeSession.sampleRate,
+      stop: async () => trimSilence(highPass80(await nativeSession.stop(), nativeSession.sampleRate)),
+    };
+  }
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error(window.isSecureContext
       ? 'Microphone capture is unavailable in this Android WebView. Update Android System WebView/Chrome and reopen the app.'
@@ -65,6 +74,22 @@ export async function startRecording(): Promise<RecordingSession> {
     return trimSilence(samples);
   };
   return { sampleRate: context.sampleRate, stop };
+}
+
+function highPass80(samples: Float32Array, sampleRate: number): Float32Array {
+  const rc = 1 / (2 * Math.PI * 80);
+  const alpha = rc / (rc + 1 / sampleRate);
+  const filtered = new Float32Array(samples.length);
+  let previousInput = 0;
+  let previousOutput = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const input = samples[i];
+    const output = alpha * (previousOutput + input - previousInput);
+    filtered[i] = output;
+    previousInput = input;
+    previousOutput = output;
+  }
+  return filtered;
 }
 
 function trimSilence(samples: Float32Array): Float32Array {

@@ -2,6 +2,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface MicrophoneAccessPlugin {
   requestPermission(): Promise<{ granted: boolean }>;
+  startRecording(): Promise<{ sampleRate: number }>;
+  stopRecording(): Promise<{ sampleRate: number; pcmBase64: string }>;
 }
 
 interface NativeDownloadsPlugin {
@@ -21,6 +23,28 @@ export async function requestAndroidMicrophonePermission(): Promise<void> {
   if (!result.granted) {
     throw new Error('Microphone permission was not granted. On your phone, open Settings → Apps → Mouth to SFX → Permissions → Microphone, allow access, then try again.');
   }
+}
+
+export async function startAndroidRecording(): Promise<{ sampleRate: number; stop: () => Promise<Float32Array> }> {
+  const started = await microphoneAccess.startRecording();
+  return {
+    sampleRate: started.sampleRate,
+    stop: async () => decodePcm16Base64((await microphoneAccess.stopRecording()).pcmBase64),
+  };
+}
+
+export function decodePcm16Base64(encoded: string): Float32Array {
+  const binary = atob(encoded);
+  const frameCount = Math.floor(binary.length / 2);
+  const samples = new Float32Array(frameCount);
+  for (let i = 0; i < frameCount; i += 1) {
+    const lo = binary.charCodeAt(i * 2);
+    const hi = binary.charCodeAt(i * 2 + 1);
+    let value = (hi << 8) | lo;
+    if (value & 0x8000) value -= 0x10000;
+    samples[i] = value / 32768;
+  }
+  return samples;
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {
