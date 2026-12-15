@@ -1,264 +1,313 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
+import type { DragEvent } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
+  ArrowDownToLine,
   Check,
-  ChevronRight,
-  Command,
-  Download,
-  Eye,
-  EyeOff,
-  Home,
-  Layers,
-  Keyboard,
-  LayoutDashboard,
-  Maximize2,
-  Pause,
-  Play,
+  Code2,
+  ImagePlus,
+  LoaderCircle,
   RotateCcw,
-  Shuffle,
   Sparkles,
+  Upload,
+  X,
 } from 'lucide-react';
-import {
-  ARTWORK_HEIGHT,
-  ARTWORK_LAYERS,
-  ARTWORK_WIDTH,
-  renderArtwork,
-  type ArtworkLayerKey,
-} from './artwork/renderer';
+import { quantizePixels, type CodeArtStyle } from './artwork/photo-to-code';
 import { saveBlob } from './nativeAndroid';
 
-type View = 'login' | 'overview' | 'studio' | 'export';
+type SourcePhoto = {
+  image: HTMLImageElement;
+  url: string;
+  name: string;
+  width: number;
+  height: number;
+};
 
-const DEFAULT_LAYERS = Object.fromEntries(ARTWORK_LAYERS.map(({ key }) => [key, true])) as Record<ArtworkLayerKey, boolean>;
-const STEPS = [
-  { title: 'Reference photo', description: 'Frame the overhead still life and set the visual direction.', tag: 'REFERENCE' },
-  { title: 'Canvas setup', description: 'Prepare a crisp 2576 × 1449 artboard for the composition.', tag: 'ARTBOARD' },
-  { title: 'Layer order', description: 'Build the scene from the quilted base up to the foreground.', tag: 'STACK' },
-  { title: 'Object shapes', description: 'Place the phone, parcel, cable, cup and biscuits.', tag: 'SHAPES' },
-  { title: 'Light & shade', description: 'Use soft highlights and shadows to add depth.', tag: 'SHADING' },
-  { title: 'Surface texture', description: 'Tune fabric stitches and baked biscuit detail with a seed.', tag: 'TEXTURE' },
-  { title: 'Publish artwork', description: 'Export a self-contained HTML artwork for sharing.', tag: 'PUBLISH' },
+const STYLE_OPTIONS: Array<{ id: CodeArtStyle; title: string; note: string; mark: string }> = [
+  { id: 'pixel', title: 'Pixel art', note: 'Color blocks + palette reduction', mark: '▦' },
+  { id: 'stipple', title: 'Stipple', note: 'Ink-like dots from light and shade', mark: '⠿' },
+  { id: 'ascii', title: 'ASCII', note: 'Monospace characters build the image', mark: 'Aa' },
 ];
+const MAX_EDGE = 1600;
+const MAX_FILE_BYTES = 40 * 1024 * 1024;
 
 export default function App() {
-  const [view, setView] = useState<View>('login');
-  const [email, setEmail] = useState('');
-  const [signedIn, setSignedIn] = useState(false);
-  const [activeLayers, setActiveLayers] = useState<Record<ArtworkLayerKey, boolean>>({ ...DEFAULT_LAYERS });
-  const [seed, setSeed] = useState(7);
-  const [showTexture, setShowTexture] = useState(true);
-  const [visibleStep, setVisibleStep] = useState<number>(ARTWORK_LAYERS.length);
-  const [playingSteps, setPlayingSteps] = useState(false);
+  const [photo, setPhoto] = useState<SourcePhoto | null>(null);
+  const [style, setStyle] = useState<CodeArtStyle>('pixel');
+  const [cellSize, setCellSize] = useState(10);
+  const [colorLevels, setColorLevels] = useState(5);
+  const [dither, setDither] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [notice, setNotice] = useState('');
-  const [artworkData, setArtworkData] = useState('');
+  const [outputSize, setOutputSize] = useState<{ width: number; height: number } | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const frameCache = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const noticeTimer = useRef<number | null>(null);
 
   const notify = (message: string) => {
     setNotice(message);
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(''), 3000);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 3600);
   };
-
-  const openView = (next: View) => {
-    if (!signedIn && next !== 'login') return;
-    setView(next);
-    setPlayingSteps(false);
-  };
-
-  useEffect(() => {
-    if (!playingSteps || view !== 'studio') return;
-    const timer = window.setInterval(() => {
-      setVisibleStep((current) => {
-        if (current >= ARTWORK_LAYERS.length) {
-          setPlayingSteps(false);
-          return ARTWORK_LAYERS.length;
-        }
-        const next = current + 1;
-        if (next >= ARTWORK_LAYERS.length) setPlayingSteps(false);
-        return next;
-      });
-    }, 720);
-    return () => window.clearInterval(timer);
-  }, [playingSteps, view]);
-
-  useEffect(() => {
-    if (view !== 'studio') return;
-    const canvas = canvasRef.current;
-    const host = canvas?.parentElement;
-    if (!canvas || !host) return;
-
-    const draw = () => {
-      const cssWidth = Math.min(host.clientWidth, 1600);
-      if (cssWidth < 1) return;
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
-      const width = Math.max(1, Math.round(cssWidth * pixelRatio));
-      const height = Math.max(1, Math.round(width * ARTWORK_HEIGHT / ARTWORK_WIDTH));
-      canvas.width = width;
-      canvas.height = height;
-      const cacheKey = JSON.stringify([width, height, seed, showTexture, visibleStep, activeLayers]);
-      let frame = frameCache.current;
-      if (!frame || frame.key !== cacheKey) {
-        const buffer = document.createElement('canvas');
-        buffer.width = width;
-        buffer.height = height;
-        const bufferContext = buffer.getContext('2d');
-        if (!bufferContext) return;
-        renderArtwork(bufferContext, { seed, activeLayers, showTexture, visibleStep });
-        frame = { key: cacheKey, canvas: buffer };
-        frameCache.current = frame;
-      }
-      const context = canvas.getContext('2d');
-      if (!context) return;
-      context.clearRect(0, 0, width, height);
-      context.drawImage(frame.canvas, 0, 0);
-      setArtworkData(canvas.toDataURL('image/png'));
-    };
-
-    const observer = new ResizeObserver(draw);
-    observer.observe(host);
-    draw();
-    return () => observer.disconnect();
-  }, [activeLayers, seed, showTexture, view, visibleStep]);
-
-  useEffect(() => {
-    if (view !== 'export') return;
-    const preview = document.createElement('canvas');
-    preview.width = 1288;
-    preview.height = Math.round(preview.width * ARTWORK_HEIGHT / ARTWORK_WIDTH);
-    const context = preview.getContext('2d');
-    if (!context) return;
-    renderArtwork(context, { seed, activeLayers, showTexture, visibleStep });
-    setArtworkData(preview.toDataURL('image/png'));
-  }, [activeLayers, seed, showTexture, view, visibleStep]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target;
-      if (target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName) || target.isContentEditable)) return;
-      if (view === 'login') return;
-      if (event.code === 'Digit1') { event.preventDefault(); openView('overview'); }
-      else if (event.code === 'Digit2') { event.preventDefault(); openView('studio'); }
-      else if (event.code === 'Digit3') { event.preventDefault(); openView('export'); }
-      else if (event.code === 'Space' && view === 'studio' && !event.repeat) {
-        event.preventDefault();
-        if (playingSteps) setPlayingSteps(false);
-        else { setVisibleStep(0); setPlayingSteps(true); }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [playingSteps, signedIn, view]);
 
   useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.url);
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
-  }, []);
+  }, [photo]);
 
-  const toggleLayer = (key: ArtworkLayerKey) => setActiveLayers((current) => ({ ...current, [key]: !current[key] }));
-  const randomizeSeed = () => setSeed(Math.floor(Math.random() * 9999) + 1);
-  const resetArtwork = () => {
-    setActiveLayers({ ...DEFAULT_LAYERS });
-    setSeed(7);
-    setShowTexture(true);
-    setVisibleStep(ARTWORK_LAYERS.length);
-    setPlayingSteps(false);
-    notify('Artwork settings reset to the original scene.');
-  };
-
-  const signIn = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSignedIn(true);
-    setView('overview');
-    notify('Local demo workspace opened. No account was created.');
-  };
-
-  const exportStandalone = async () => {
-    if (!artworkData) {
-      notify('Open Studio first so the current artwork can be rendered.');
-      setView('studio');
+  const usePhotoFile = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      notify('Choose an image file from your gallery.');
       return;
     }
-    const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08090a"><title>Canvas 2D Studio — Artwork</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#08090a;color:#f7f8f8;font:14px Inter,system-ui,sans-serif;display:grid;place-items:center;padding:32px}.wrap{width:min(100%,1400px)}header{display:flex;justify-content:space-between;align-items:center;margin:0 0 18px;color:#a8aab2;font-size:12px;letter-spacing:.12em;text-transform:uppercase}header b{color:#f7f8f8}img{display:block;width:100%;height:auto;border:1px solid #ffffff1a;border-radius:14px;box-shadow:0 24px 90px #0009}footer{margin-top:14px;color:#777b84;font-size:11px}</style></head><body><main class="wrap"><header><b>Canvas 2D Studio</b><span>Seed ${seed} · ${showTexture ? 'Texture on' : 'Texture off'}</span></header><img src="${artworkData}" alt="Exported Canvas 2D still-life artwork"><footer>Self-contained artwork export · ${ARTWORK_WIDTH} × ${ARTWORK_HEIGHT} source composition</footer></main></body></html>`;
+    if (file.size > MAX_FILE_BYTES) {
+      notify('That image is over 40 MB. Choose a smaller photo to keep processing smooth on your phone.');
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    const image = new window.Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      if (!image.naturalWidth || !image.naturalHeight) {
+        URL.revokeObjectURL(url);
+        notify('This photo could not be opened. Try another image.');
+        return;
+      }
+      setPhoto({
+        image,
+        url,
+        name: file.name || 'gallery-photo',
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
+      setOutputSize(null);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      notify('This photo could not be opened. Try a JPG, PNG, or WebP image.');
+    };
+    image.src = url;
+  };
+
+  const openGallery = () => pickerRef.current?.click();
+
+  const onDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    usePhotoFile(event.dataTransfer.files?.[0]);
+  };
+
+  useEffect(() => {
+    if (!photo) return;
+    setBusy(true);
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const scale = Math.min(1, MAX_EDGE / Math.max(photo.width, photo.height));
+        const width = Math.max(1, Math.round(photo.width * scale));
+        const height = Math.max(1, Math.round(photo.height * scale));
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas rendering is not available on this device.');
+        context.clearRect(0, 0, width, height);
+
+        const sample = document.createElement('canvas');
+        const characterWidth = style === 'ascii' ? cellSize * 0.62 : cellSize;
+        const columns = Math.max(1, Math.ceil(width / characterWidth));
+        const rows = Math.max(1, Math.ceil(height / cellSize));
+        sample.width = columns;
+        sample.height = rows;
+        const sampleContext = sample.getContext('2d', { willReadFrequently: true });
+        if (!sampleContext) throw new Error('Could not create a working canvas.');
+        sampleContext.imageSmoothingEnabled = true;
+        sampleContext.drawImage(photo.image, 0, 0, columns, rows);
+        const source = sampleContext.getImageData(0, 0, columns, rows);
+        const quantized = quantizePixels(source.data, columns, rows, colorLevels, dither && style !== 'ascii');
+
+        if (style === 'pixel') {
+          const reduced = sampleContext.createImageData(columns, rows);
+          reduced.data.set(quantized);
+          sampleContext.putImageData(reduced, 0, 0);
+          context.imageSmoothingEnabled = false;
+          context.drawImage(sample, 0, 0, width, height);
+        } else if (style === 'stipple') {
+          context.fillStyle = '#08090a';
+          context.fillRect(0, 0, width, height);
+          const cellWidth = width / columns;
+          const cellHeight = height / rows;
+          for (let y = 0; y < rows; y += 1) {
+            for (let x = 0; x < columns; x += 1) {
+              const index = (y * columns + x) * 4;
+              const red = quantized[index];
+              const green = quantized[index + 1];
+              const blue = quantized[index + 2];
+              const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+              const radius = Math.max(0.65, Math.min(cellWidth, cellHeight) * (0.12 + (1 - luminance) * 0.36));
+              context.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+              context.beginPath();
+              context.arc((x + 0.5) * cellWidth, (y + 0.5) * cellHeight, radius, 0, Math.PI * 2);
+              context.fill();
+            }
+          }
+        } else {
+          context.fillStyle = '#08090a';
+          context.fillRect(0, 0, width, height);
+          const cellWidth = width / columns;
+          const cellHeight = height / rows;
+          const ramp = ' .,:;irsXA253hMHGS#9B&@';
+          context.font = `${Math.max(5, Math.round(cellSize * 1.02))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          context.textBaseline = 'top';
+          for (let y = 0; y < rows; y += 1) {
+            for (let x = 0; x < columns; x += 1) {
+              const index = (y * columns + x) * 4;
+              const red = quantized[index];
+              const green = quantized[index + 1];
+              const blue = quantized[index + 2];
+              const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+              const character = ramp[Math.round((1 - luminance / 255) * (ramp.length - 1))];
+              if (character === ' ') continue;
+              context.fillStyle = `rgb(${Math.min(255, red + 30)}, ${Math.min(255, green + 30)}, ${Math.min(255, blue + 30)})`;
+              context.fillText(character, x * cellWidth, y * cellHeight);
+            }
+          }
+        }
+        setOutputSize({ width, height });
+      } catch (error) {
+        notify(error instanceof Error ? error.message : 'The photo could not be converted.');
+      } finally {
+        setBusy(false);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [photo, style, cellSize, colorLevels, dither]);
+
+  const downloadArtwork = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !photo) return;
     try {
-      const path = await saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'canvas-2d-artwork.html');
-      notify(`Standalone artwork saved: ${path}`);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('PNG export failed.')), 'image/png');
+      });
+      const baseName = photo.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'photo';
+      const path = await saveBlob(blob, `${baseName}-code-art.png`);
+      notify(`PNG saved: ${path}`);
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'The standalone HTML export could not be saved.');
+      notify(error instanceof Error ? error.message : 'Could not save the generated PNG.');
     }
   };
 
-  if (view === 'login') {
-    return <main className="login-screen">
-      <div className="ambient ambient-login" aria-hidden="true" />
-      <header className="auth-topbar"><Brand/><span className="local-badge"><i/>LOCAL DEMO</span></header>
-      <section className="login-stage">
-        <div className="login-copy"><span className="eyebrow"><Sparkles size={13}/> A QUIET SPACE TO MAKE</span><h1>Make the scene<br/><em>your own.</em></h1><p>A focused Canvas 2D workspace for a layered still-life illustration. Tune the seed, reveal the scene step by step, and export a self-contained artwork.</p><div className="login-points"><span><Check size={15}/> Deterministic rendering</span><span><Check size={15}/> Layers stay on your device</span></div></div>
-        <form className="login-card" onSubmit={signIn}>
-          <span className="card-mark"><Command size={18}/></span><div className="login-card-heading"><h2>Welcome to the studio</h2><p>Enter a display email to open the local demo workspace.</p></div>
-          <label className="field-label" htmlFor="studio-email">Email address</label><input id="studio-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-          <button className="primary-button full-button" type="submit">Continue to workspace <ArrowRight size={15}/></button>
-          <p className="local-note"><span/>This is a local demo gate—not real authentication. No account or server request is made.</p>
-        </form>
-      </section>
-      <footer className="auth-footer"><span>CANVAS 2D STUDIO <i/> PRIVATE BY DEFAULT</span><span>DESIGNED FOR THE DETAILS</span></footer>
-      {notice && <div className="toast" role="status">{notice}</div>}
-    </main>;
-  }
+  const resetControls = () => {
+    setStyle('pixel');
+    setCellSize(10);
+    setColorLevels(5);
+    setDither(true);
+  };
 
-  return <main className="app-shell">
-    <div className="ambient" aria-hidden="true" />
-    <Sidebar view={view} openView={openView} email={email} onSignOut={() => { setSignedIn(false); setView('login'); }} />
-    <section className="workspace-main">
-      <header className="workspace-topbar">
-        <div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><b>{view === 'overview' ? 'Overview' : view === 'studio' ? 'Canvas Studio' : 'Export'}</b></div>
-        <div className="topbar-right"><span className="local-badge"><i/>LOCAL SESSION</span><span className="avatar">{(email.trim()[0] || 'C').toUpperCase()}</span></div>
+  return (
+    <main className="photo-app">
+      <header className="app-topbar">
+        <a className="brand-lockup" href="#top" onClick={(event) => event.preventDefault()}>
+          <span className="brand-symbol"><Code2 size={18} /></span>
+          <span><b>CANVAS</b><small>2D CODE ART</small></span>
+        </a>
+        <span className="privacy-badge"><i /> PHOTO STAYS ON YOUR DEVICE</span>
       </header>
-      {view === 'overview' && <section className="page-content overview-page">
-        <div className="page-heading"><div><span className="eyebrow"><i/> YOUR WORKSPACE</span><h1>Canvas, ready when you are.</h1><p>A small, deliberate workflow from the first reference to a publishable still life.</p></div><button className="primary-button" onClick={() => { setVisibleStep(ARTWORK_LAYERS.length); openView('studio'); }}>Open Canvas Studio <ArrowRight size={15}/></button></div>
-        <div className="overview-stats"><div className="stat-item"><small>ARTBOARD</small><b>2576 <span>×</span> 1449</b></div><div className="stat-item"><small>DRAWING LAYERS</small><b>08 <span>layers</span></b></div><div className="stat-item"><small>RENDER MODE</small><b>Canvas 2D <span>· local</span></b></div><div className="stat-note"><span className="status-dot"/> Draft autosaved in this session</div></div>
-        <div className="section-heading"><div><span className="eyebrow">THE PROCESS</span><h2>Seven steps to a finished scene</h2></div><span className="section-counter">01—07</span></div>
-        <div className="step-grid">{STEPS.map((step, index) => <button className="step-card" key={step.title} onClick={() => { setVisibleStep(index === 6 ? ARTWORK_LAYERS.length : Math.min(index + 1, ARTWORK_LAYERS.length)); openView(index === 6 ? 'export' : 'studio'); }}><div className="step-card-top"><span className="step-index">{String(index + 1).padStart(2, '0')}</span><span className="step-card-icon">{index === 6 ? <Download size={16}/> : index === 2 ? <Layers size={16}/> : <Sparkles size={16}/>}</span></div><small className="step-tag">{step.tag}</small><h3>{step.title}</h3><p>{step.description}</p><span className="step-link">{index === 6 ? 'Open export' : 'Open in studio'} <ArrowRight size={13}/></span></button>)}</div>
-        <div className="overview-footer"><span><Keyboard size={14}/> Keyboard shortcuts</span><kbd>1</kbd><span>Overview</span><kbd>2</kbd><span>Studio</span><kbd>3</kbd><span>Export</span><kbd>Space</kbd><span>Play steps</span></div>
-      </section>}
 
-      {view === 'studio' && <section className="page-content studio-page">
-        <div className="page-heading studio-page-heading"><div><button className="back-link" onClick={() => openView('overview')}><ArrowLeft size={13}/> Back to overview</button><h1>Canvas Studio</h1><p>Compose the still life with a deterministic Canvas 2D renderer.</p></div><div className="heading-actions"><button className="quiet-button" onClick={resetArtwork}><RotateCcw size={14}/> Reset</button><button className="primary-button" onClick={() => { openView('export'); }}><Download size={14}/> Export artwork</button></div></div>
-        <div className="editor-layout">
-          <section className="canvas-column">
-            <div className="canvas-toolbar"><div className="toolbar-title"><span className="live-dot"/><b>STILL LIFE / UNTITLED</b><span className="toolbar-divider"/> <span>2576 × 1449</span></div><div className="canvas-tools"><span className="tool-status"><span/> AUTO-FIT</span><button className="icon-button" aria-label="Reset artwork" title="Reset artwork" onClick={resetArtwork}><Maximize2 size={15}/></button></div></div>
-            <div className="canvas-host"><canvas ref={canvasRef} className="artwork-canvas" aria-label="Overhead still-life composition with bedsheet, phone, box, charging cable, tea cup and biscuits" /></div>
-            <div className="canvas-caption"><span><span className="render-bullet"/> Canvas 2D renderer <i/> local-only</span><span>{Object.values(activeLayers).filter(Boolean).length} / 8 layers visible <i/> seed {seed}</span></div>
-            <div className="step-player"><div className="player-copy"><span className="eyebrow">STEP-BY-STEP BUILD</span><b>{visibleStep === 0 ? 'Scene hidden' : `${Math.min(visibleStep, 8)} of 8 · ${ARTWORK_LAYERS[Math.min(Math.max(visibleStep - 1, 0), 7)].label}`}</b></div><div className="player-controls"><button className="player-button" onClick={() => { if (playingSteps) setPlayingSteps(false); else { setVisibleStep(0); setPlayingSteps(true); } }}><span>{playingSteps ? <Pause size={14}/> : <Play size={14} fill="currentColor"/>}</span>{playingSteps ? 'Pause build' : 'Play step-by-step'}</button><div className="step-dots" aria-label={`Build step ${visibleStep} of 8`}>{ARTWORK_LAYERS.map((layer, index) => <button key={layer.key} title={`${index + 1}: ${layer.label}`} aria-label={`Show through step ${index + 1}`} className={index < visibleStep ? 'done' : ''} onClick={() => { setPlayingSteps(false); setVisibleStep(index + 1); }} />)}</div></div></div>
-          </section>
-          <aside className="inspector-panel">
-            <div className="inspector-heading"><div><span className="eyebrow">INSPECTOR</span><h2>Scene controls</h2></div><span className="inspector-count">{Object.values(activeLayers).filter(Boolean).length}/8</span></div>
-            <div className="inspector-section"><div className="panel-label"><span>LAYERS</span><button className="text-button" onClick={() => setActiveLayers({ ...DEFAULT_LAYERS })}>Show all</button></div><div className="layer-list">{ARTWORK_LAYERS.map((layer, index) => <div className={`layer-row ${activeLayers[layer.key] ? '' : 'muted'}`} key={layer.key}><span className="layer-number">{String(index + 1).padStart(2, '0')}</span><span className="layer-swatch" data-layer={layer.key}/><span className="layer-name">{layer.label}</span><button className="visibility-button" title={`${activeLayers[layer.key] ? 'Hide' : 'Show'} ${layer.label}`} aria-label={`${activeLayers[layer.key] ? 'Hide' : 'Show'} ${layer.label}`} aria-pressed={activeLayers[layer.key]} onClick={() => toggleLayer(layer.key)}>{activeLayers[layer.key] ? <Eye size={15}/> : <EyeOff size={15}/>}</button></div>)}</div></div>
-        <div className="inspector-section seed-section"><div className="panel-label"><span>SEED</span><button className="text-button" onClick={randomizeSeed}><Shuffle size={12}/> Randomize</button></div><div className="seed-value"><b>{String(seed).padStart(4, '0')}</b><span>Deterministic variation</span></div><input className="range-control" type="range" min="1" max="9999" value={seed} onChange={(event) => setSeed(Number(event.target.value))} aria-label="Artwork seed" style={{ '--range-progress': `${((seed - 1) / 9998) * 100}%` } as CSSProperties}/><div className="range-labels"><span>1</span><span>9999</span></div></div>
-            <div className="inspector-section texture-section"><div><span className="panel-label-text">Surface texture</span><small>Fabric grain & biscuit crumbs</small></div><button className={`switch ${showTexture ? 'on' : ''}`} role="switch" aria-checked={showTexture} aria-label="Toggle surface texture" onClick={() => setShowTexture((current) => !current)}><span/></button></div>
-            <div className="inspector-footnote"><span className="status-dot"/>Rendering stays in this browser</div>
-          </aside>
+      <section className="app-content" id="top">
+        <div className="intro-row">
+          <div>
+            <span className="eyebrow"><Sparkles size={13} /> PHOTO → CODE ART</span>
+            <h1>Make your photo<br /><em>drawn by code.</em></h1>
+            <p>Choose a real photo from your phone gallery. Canvas 2D turns it into pixel, stipple, or ASCII art—right on your device.</p>
+          </div>
+          {photo && <button className="primary-button choose-button" type="button" onClick={openGallery}><ImagePlus size={16} /> Choose another photo</button>}
         </div>
-      </section>}
 
-      {view === 'export' && <section className="page-content export-page">
-        <div className="page-heading"><div><button className="back-link" onClick={() => openView('overview')}><ArrowLeft size={13}/> Back to overview</button><h1>Export your artwork</h1><p>Package the current composition as one portable, self-contained HTML file.</p></div><button className="quiet-button" onClick={() => openView('studio')}><Layers size={14}/> Edit layers</button></div>
-        <div className="export-layout"><div className="export-preview-card"><div className="preview-top"><span><span className="live-dot"/> LIVE PREVIEW</span><span>HTML / SINGLE FILE</span></div>{artworkData ? <img className="export-preview" src={artworkData} alt="Preview of your current still-life artwork"/> : <div className="preview-empty"><Sparkles size={24}/><p>Open the studio to render your composition.</p><button className="quiet-button" onClick={() => openView('studio')}>Open Studio <ArrowRight size={14}/></button></div>}<div className="preview-details"><div><small>ARTBOARD</small><b>2576 × 1449</b></div><div><small>SEED</small><b>{seed}</b></div><div><small>TEXTURE</small><b>{showTexture ? 'Enabled' : 'Disabled'}</b></div></div></div>
-          <aside className="export-details"><span className="export-icon"><Download size={19}/></span><span className="eyebrow">READY TO PUBLISH</span><h2>A portable piece of the studio.</h2><p>Your export is one HTML file with the current image embedded. It opens directly in a browser without a server, fonts, or external dependencies.</p><ul><li><Check size={14}/> Current layer visibility preserved</li><li><Check size={14}/> Seed {seed} and texture state included</li><li><Check size={14}/> PNG artwork embedded in the HTML</li></ul><button className="primary-button full-button" onClick={() => void exportStandalone()} disabled={!artworkData}><Download size={15}/> Download artwork.html</button><small className="export-privacy">No account, upload, or external service required.</small></aside></div>
-      </section>}
-      <footer className="workspace-footer"><span>CANVAS 2D STUDIO <i/> LOCAL RENDERING</span><span><kbd>1</kbd> Overview <kbd>2</kbd> Studio <kbd>3</kbd> Export <kbd>Space</kbd> Play build</span></footer>
-    </section>
-    {notice && <div className="toast" role="status">{notice}</div>}
-  </main>;
-}
+        <input
+          ref={pickerRef}
+          className="file-input"
+          type="file"
+          accept="image/*"
+          aria-label="Choose a photo from your gallery"
+          onChange={(event) => {
+            usePhotoFile(event.currentTarget.files?.[0]);
+            event.currentTarget.value = '';
+          }}
+        />
 
-function Brand() {
-  return <a className="brand-lockup" href="#workspace" onClick={(event) => event.preventDefault()}><span className="brand-symbol"><Command size={17}/></span><span><b>CANVAS</b><small>2D STUDIO</small></span></a>;
-}
+        {!photo ? (
+          <section
+            className={`upload-card ${dragActive ? 'drag-active' : ''}`}
+            onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={onDrop}
+          >
+            <div className="upload-visual" aria-hidden="true"><ImagePlus size={30} /><span><Code2 size={15} /></span></div>
+            <span className="eyebrow">YOUR PHOTO IS THE STARTING POINT</span>
+            <h2>Pick a photo from your gallery</h2>
+            <p>Choose a photo on your phone. It is converted into a code-drawn image without uploading it anywhere.</p>
+            <button className="primary-button upload-button" type="button" onClick={openGallery}><Upload size={16} /> Choose from gallery</button>
+            <span className="upload-hint">JPG · PNG · WEBP <i /> Up to 40 MB</span>
+          </section>
+        ) : (
+          <div className="editor-grid">
+            <section className="preview-panel">
+              <div className="preview-heading">
+                <div><span className="eyebrow"><i /> LIVE CONVERSION</span><h2>Your photo, rebuilt as code art</h2></div>
+                <div className="photo-meta"><span>{photo.width} × {photo.height}</span><button className="icon-button" type="button" title="Remove photo" aria-label="Remove photo" onClick={() => { setPhoto(null); setOutputSize(null); }}><X size={16} /></button></div>
+              </div>
+              <div className="comparison-grid">
+                <article className="image-frame source-frame">
+                  <div className="frame-label"><span>01 / SOURCE PHOTO</span><span>{photo.name}</span></div>
+                  <div className="image-stage"><img src={photo.url} alt={`Original photo ${photo.name}`} /></div>
+                </article>
+                <article className="image-frame result-frame">
+                  <div className="frame-label"><span>02 / CODE-GENERATED</span><span>{style.toUpperCase()}</span></div>
+                  <div className="image-stage output-stage">
+                    <canvas ref={canvasRef} aria-label={`${style} code art conversion of ${photo.name}`} />
+                    {busy && <div className="rendering-overlay"><LoaderCircle className="spinner" size={18} /> Rendering on device…</div>}
+                  </div>
+                </article>
+              </div>
+              <div className="preview-footer"><span><Check size={13} /> Processing stays on this phone</span><span>{outputSize ? `${outputSize.width} × ${outputSize.height} PNG` : 'Preparing canvas…'}</span></div>
+            </section>
 
-function Sidebar({ view, openView, email, onSignOut }: { view: View; openView: (view: View) => void; email: string; onSignOut: () => void }) {
-  return <aside className="sidebar"><Brand/><div className="workspace-switcher"><span className="workspace-avatar">C</span><span><b>Personal workspace</b><small>Local session</small></span><span className="switcher-caret">⌄</span></div><div className="sidebar-label">WORKSPACE</div><nav className="side-navigation" aria-label="Workspace navigation"><button className={view === 'overview' ? 'active' : ''} onClick={() => openView('overview')}><LayoutDashboard size={16}/> Overview <kbd>1</kbd></button><button className={view === 'studio' ? 'active' : ''} onClick={() => openView('studio')}><Layers size={16}/> Canvas Studio <kbd>2</kbd></button><button className={view === 'export' ? 'active' : ''} onClick={() => openView('export')}><Download size={16}/> Export <kbd>3</kbd></button></nav><div className="sidebar-bottom"><div className="sidebar-info"><span className="info-glyph"><Sparkles size={14}/></span><span><b>Local-first workspace</b><small>Your art stays on this device.</small></span></div><button className="user-menu" title={`Signed in as ${email}`} onClick={onSignOut}><span className="avatar">{(email.trim()[0] || 'C').toUpperCase()}</span><span><b>{email || 'Creator'}</b><small>Local demo session</small></span><span className="user-caret">···</span></button></div></aside>;
+            <aside className="control-panel">
+              <div className="control-heading"><span className="control-icon"><Sparkles size={17} /></span><div><span className="eyebrow">CONVERSION ENGINE</span><h2>Code controls</h2></div></div>
+              <div className="control-section">
+                <div className="section-label"><span>ART STYLE</span><span>03 MODES</span></div>
+                <div className="style-list" role="radiogroup" aria-label="Code art style">
+                  {STYLE_OPTIONS.map((option) => <button key={option.id} className={`style-option ${style === option.id ? 'selected' : ''}`} type="button" role="radio" aria-checked={style === option.id} onClick={() => setStyle(option.id)}>
+                    <span className="style-mark">{option.mark}</span><span className="style-copy"><b>{option.title}</b><small>{option.note}</small></span>{style === option.id && <Check size={15} className="style-check" />}
+                  </button>)}
+                </div>
+              </div>
+              <div className="control-section range-section">
+                <label className="range-heading" htmlFor="cell-size"><span>CODE CELL SIZE</span><b>{cellSize}px</b></label>
+                <input id="cell-size" className="range-control" type="range" min="4" max="24" step="1" value={cellSize} onChange={(event) => setCellSize(Number(event.target.value))} style={{ background: `linear-gradient(90deg,#858dec ${((cellSize - 4) / 20) * 100}%,#3a3c45 ${((cellSize - 4) / 20) * 100}%)` }} />
+                <div className="range-labels"><span>Finer detail</span><span>Bold marks</span></div>
+              </div>
+              <div className="control-section range-section">
+                <label className="range-heading" htmlFor="color-levels"><span>COLOR LEVELS</span><b>{colorLevels}</b></label>
+                <input id="color-levels" className="range-control" type="range" min="2" max="8" step="1" value={colorLevels} onChange={(event) => setColorLevels(Number(event.target.value))} style={{ background: `linear-gradient(90deg,#858dec ${((colorLevels - 2) / 6) * 100}%,#3a3c45 ${((colorLevels - 2) / 6) * 100}%)` }} />
+                <div className="range-labels"><span>Limited palette</span><span>More color</span></div>
+              </div>
+              {style !== 'ascii' && <label className="toggle-row"><span><b>Error diffusion dithering</b><small>Blend tones with pixel patterns</small></span><input type="checkbox" checked={dither} onChange={(event) => setDither(event.target.checked)} /><i aria-hidden="true" /></label>}
+              <div className="control-actions">
+                <button className="primary-button download-button" type="button" onClick={() => void downloadArtwork()} disabled={busy || !outputSize}><ArrowDownToLine size={16} /> Download code art PNG</button>
+                <button className="reset-button" type="button" onClick={resetControls}><RotateCcw size={14} /> Reset effects</button>
+              </div>
+              <p className="privacy-note"><span><Check size={12} /></span> Your photo is processed locally. No account, upload, or internet connection is needed for conversion.</p>
+            </aside>
+          </div>
+        )}
+      </section>
+      <footer className="app-footer"><span>CANVAS 2D STUDIO <i /> PHOTO-TO-CODE-ART</span><span>LOCAL PROCESSING · PNG EXPORT</span></footer>
+      {notice && <div className="toast" role="status">{notice}</div>}
+    </main>
+  );
 }

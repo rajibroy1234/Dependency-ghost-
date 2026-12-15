@@ -1,12 +1,14 @@
-# Canvas 2D Studio
+# Canvas 2D Studio — Photo to Code Art
 
-Canvas 2D Studio is a local, browser-side still-life illustration editor. It presents a deterministic 2576×1449 canvas in a Linear-inspired dark interface, with a sign-in-style local demo gate (not real authentication). No account, backend, upload, or network service is required for the editor.
+Canvas 2D Studio converts a real photo selected from a phone gallery into a code-generated image. The photo is rendered locally on the device with Canvas 2D—there is no sign-in, server upload, or cloud image service.
 
-## The studio
+## Convert a photo
 
-After entering the local demo, the overview guides you through the workspace: inspect the still life, tune its seed and texture, toggle the eight artwork layers, play through the numbered drawing steps, and export the result. The artwork is generated deterministically from its controls, so the same settings reproduce the same illustration. Step playback can be controlled with the on-screen controls and keyboard shortcuts. Export creates one standalone HTML file that opens the finished illustration in a browser.
+On Android, tap **Choose from gallery** to select a photo using the phone's image picker. In a desktop browser, the same control opens the local file picker; drag-and-drop is also supported. Common browser-readable image types are accepted, with a 40 MB file-size limit.
 
-The interface adapts to smaller screens, supports keyboard access and reduced-motion preferences, and keeps the artwork and controls in the browser.
+Choose **Pixel art**, **Stipple**, or **ASCII**, then tune cell size and color levels. Pixel and stipple styles can use dithering to create additional tonal detail. The editor keeps the original beside the generated result for comparison. **Download code art PNG** saves the converted image to the Android Downloads folder in the APK, or downloads it through the browser elsewhere. The generated PNG is capped at a 1600-pixel longest edge to keep conversion responsive on phones.
+
+All conversion happens in the app's Canvas 2D renderer. The source photo stays on the device and is not sent to an account, backend, or image-generation service.
 
 ## Requirements
 
