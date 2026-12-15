@@ -1,4 +1,4 @@
-name: Build Mouth to SFX Web and Android APK
+name: Build Ghost Canvas Web and Android APK
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
-          name: mouth-to-sfx-web-dist
+          name: ghost-canvas-web-dist
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -80,7 +80,7 @@ jobs:
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: mouth-to-sfx-android-debug-apk
+          name: ghost-canvas-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
