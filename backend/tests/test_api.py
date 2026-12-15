@@ -114,7 +114,7 @@ def _image_bytes(fmt: str) -> bytes:
     return out.getvalue()
 
 
-def test_upload_accepts_supported_images_and_stores_generated_private_paths(client, tmp_path):
+def test_upload_accepts_single_unmarked_photo_and_stores_generated_private_paths(client, tmp_path):
     tokens = register(client)
     headers = auth(tokens["access_token"])
     project = client.post("/api/projects", json={"title": "Upload"}, headers=headers).json()
@@ -133,14 +133,15 @@ def test_upload_accepts_supported_images_and_stores_generated_private_paths(clie
     assert files[0].read_bytes() == content
 
 
-def test_upload_rejects_mismatched_media_and_signature(client):
+def test_upload_detects_image_content_when_mime_type_is_wrong(client):
     tokens = register(client)
     headers = auth(tokens["access_token"])
     project = client.post("/api/projects", json={"title": "Upload"}, headers=headers).json()
     bad = client.post(f"/api/projects/{project['id']}/photos", headers=headers, files=[("images", ("bad.png", b"not an image", "image/png"))])
     assert bad.status_code == 415
-    wrong_type = client.post(f"/api/projects/{project['id']}/photos", headers=headers, files=[("images", ("bad.png", _image_bytes("PNG"), "image/jpeg"))])
-    assert wrong_type.status_code == 415
+    mislabeled = client.post(f"/api/projects/{project['id']}/photos", headers=headers, files=[("images", ("photo.bin", _image_bytes("PNG"), "application/octet-stream"))])
+    assert mislabeled.status_code == 201, mislabeled.text
+    assert mislabeled.json()["uploaded"] == 1
 
 
 def test_upload_rejects_files_over_20_mib(client):

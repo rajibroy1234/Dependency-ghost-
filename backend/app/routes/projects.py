@@ -7,7 +7,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,13 +17,17 @@ from app.auth.dependencies import get_current_user
 from app.db.database import get_db
 from app.db.models import Job, Photo, Project, User
 
+register_heif_opener()
+
 router = APIRouter(tags=["projects"])
 MAX_FILES = 30
 MAX_FILE_BYTES = 20 * 1024 * 1024
-IMAGE_TYPES = {
-    "image/jpeg": ("JPEG", ".jpg"),
-    "image/png": ("PNG", ".png"),
-    "image/webp": ("WEBP", ".webp"),
+IMAGE_FORMATS = {
+    "JPEG": ("image/jpeg", ".jpg"),
+    "PNG": ("image/png", ".png"),
+    "WEBP": ("image/webp", ".webp"),
+    "BMP": ("image/bmp", ".bmp"),
+    "TIFF": ("image/tiff", ".tiff"),
 }
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./private_storage")).expanduser().resolve()
 
@@ -71,25 +76,25 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db), user: 
     return _project_dict(project)
 
 
-def _validate_image(content_type: str | None, data: bytes) -> tuple[str, str]:
-    if content_type not in IMAGE_TYPES:
-        raise HTTPException(status_code=415, detail="Only JPG, PNG, and WEBP images are accepted")
-    expected, extension = IMAGE_TYPES[content_type]
-    signatures = {
-        "JPEG": lambda b: b.startswith(b"\xff\xd8\xff"),
-        "PNG": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
-        "WEBP": lambda b: len(b) >= 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
-    }
-    if not signatures[expected](data):
-        raise HTTPException(status_code=415, detail="Image media type does not match its content signature")
+def _validate_image(data: bytes) -> tuple[bytes, str, str]:
     try:
         with Image.open(io.BytesIO(data)) as image:
-            if image.format != expected:
-                raise HTTPException(status_code=415, detail="Image media type does not match image content")
+            image_format = image.format
             image.verify()
     except (UnidentifiedImageError, OSError, ValueError):
-        raise HTTPException(status_code=415, detail="Invalid or corrupted image")
-    return expected, extension
+        raise HTTPException(status_code=415, detail="File is not a valid, supported image")
+    if image_format in IMAGE_FORMATS:
+        media_type, extension = IMAGE_FORMATS[image_format]
+        return data, media_type, extension
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.seek(0)
+            normalized = ImageOps.exif_transpose(image).convert("RGB")
+            output = io.BytesIO()
+            normalized.save(output, format="JPEG", quality=92, optimize=True)
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=415, detail="Image could not be converted for upload") from exc
+    return output.getvalue(), "image/jpeg", ".jpg"
 
 
 @router.post("/projects/{project_id}/photos", status_code=status.HTTP_201_CREATED)
@@ -110,8 +115,8 @@ async def upload_photos(
         data = await upload.read(MAX_FILE_BYTES + 1)
         if len(data) > MAX_FILE_BYTES:
             raise HTTPException(status_code=413, detail="Each image must be at most 20 MB")
-        media, ext = _validate_image(upload.content_type, data)
-        validated.append((data, media, ext))
+        normalized, media, ext = _validate_image(data)
+        validated.append((normalized, media, ext))
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     created: list[Photo] = []
     written: list[Path] = []
