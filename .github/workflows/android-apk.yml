@@ -1,4 +1,4 @@
-name: Build Ghost Canvas Web and Android APK
+name: Build Ghost Lab Web and Android APK
 
 on:
   push:
@@ -122,7 +122,7 @@ jobs:
           printf '%s\n' "$badging" | grep -F "package: name='com.rajibroy.sfxstudio'"
           printf '%s\n' "$badging" | grep -Fx "sdkVersion:'24'"
           printf '%s\n' "$badging" | grep -Fx "targetSdkVersion:'36'"
-          printf '%s\n' "$badging" | grep -F "versionCode='3' versionName='1.2'"
+          printf '%s\n' "$badging" | grep -F "versionCode='4' versionName='1.3'"
           permissions=$("$aapt" dump permissions "$apk")
           printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.RECORD_AUDIO'"
           printf '%s\n' "$permissions" | grep -F "uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'"
