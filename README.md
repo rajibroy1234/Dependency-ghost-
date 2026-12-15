@@ -1,18 +1,16 @@
-# Ghost Lab — Physics Playground
+# Ghost Lab Academy — Learn physics by doing
 
-A browser-based interactive fluid and soft-body sandbox with a dark, Linear-inspired studio interface. The simulation runs locally in Canvas 2D using ES modules; the fluid solver uses Float32Array buffers and a fixed 1/60 s timestep. The frontend has no additional runtime dependency beyond the repository's existing React and icon packages.
+Ghost Lab is a browser-based physics learning platform that pairs short explanations with equations, adjustable virtual experiments, and knowledge checks. Its dark, Linear-inspired interface keeps the course map and free-play simulation in one workspace. Learning progress is saved locally on the device; no account or network service is required for the learning experience.
 
-## Explore
+## Learning experience
 
-- **Fluid emitter:** click or drag in the viewport to inject dye and momentum.
-- **Force stir:** push the velocity field and nudge nearby soft-body nodes.
-- **Soft bodies:** spawn pressurized jelly circles, spring-lattice blocks, and cloth curtains from the tool list.
-- **Physics controls:** tune gravity, viscosity, stiffness, and simulation time scale; pause, resume, or advance a frame.
-- **Debug overlays:** show the velocity vector field and soft-body constraint nodes.
-- **Presets:** Fluid study, Wind tunnel, Lava lamp, and Dam break.
-- **Live telemetry:** monitor frame rate, step time, constraint count, and grid cells.
-
-Keyboard shortcuts: `Space` toggles pause, `E` selects the fluid emitter, `S` selects force stir, `B` selects the soft-body tool, and `R` resets to Fluid study.
+- **7 guided chapters and 50 concepts:** mechanics, waves and sound, optics, electricity and magnetism, thermodynamics, modern physics, and astronomy/advanced physics.
+- **Topic lessons:** concise, topic-specific explanations and equations, with a recommended sequence beginning with gravity, Newton’s laws, free fall, and projectile motion.
+- **Interactive chapter models:** adjust experiment variables and see calculated results update live.
+- **Knowledge checks:** answer a multiple-choice question and receive immediate feedback before marking a lesson complete.
+- **Concept library:** search the complete 50-concept catalogue.
+- **Progress tracking:** lesson completions persist in local storage and roll up by chapter.
+- **Free-play sandbox:** Stable Fluids on a fixed 1/60 s timestep, dye emitter and force-stir tools, pressurized jelly, spring lattices and cloth, painted/erasable obstacles, velocity vectors, and simulation telemetry.
 
 ## Run locally
 
@@ -30,4 +28,6 @@ pnpm test
 pnpm build
 ```
 
-The existing FastAPI authentication service and Android wrapper remain in the repository, but the new physics playground frontend does not require authentication or a backend server.
+## Android
+
+The Capacitor wrapper is configured for Ghost Lab. Pushes to `main` run the Android debug build and upload an installable APK artifact. The current app release version is shown in `android/app/build.gradle`.
