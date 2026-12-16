@@ -18,6 +18,16 @@ test('PINs are salted scrypt hashes and authenticate only their own shop',async(
   assert.equal(await store.setRates('missing',{bw:1}),null);
 });
 
+test('shopkeepers can sign in with an exact shop name and PIN, including duplicate names',async()=>{
+  const store=new ShopStore(config),one=ShopStore.hashPin('123456'),two=ShopStore.hashPin('654321');
+  store.memory.set('xerox-a',{shopId:'xerox-a',name:'Xerox',...one,rates:{bw:3,color:10,duplex:1}});
+  store.memory.set('xerox-b',{shopId:'xerox-b',name:'Xerox',...two,rates:{bw:3,color:10,duplex:1}});
+  assert.equal((await store.authenticate('XEROX','123456')).shopId,'xerox-a');
+  assert.equal((await store.authenticate('Xerox','654321')).shopId,'xerox-b');
+  assert.equal(await store.authenticate('Xerox','111111'),null);
+  assert.equal((await store.authenticate('xerox-a','123456')).shopId,'xerox-a');
+});
+
 test('queue listings and print-token access are shop-isolated and done zeroes the buffer',async t=>{
   const vault=new RamVault(10*1024*1024,600000),hub=new SSEHub();
   const shops={get:async id=>['alpha','beta'].includes(id)?{shopId:id,name:id,rates:{bw:1,color:2,duplex:1}}:null};

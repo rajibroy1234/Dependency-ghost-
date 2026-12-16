@@ -87,9 +87,27 @@ class ShopStore {
   }
 
   async authenticate(shopId, pin) {
-    const shop = await this.get(shopId);
-    if (!shop || !/^\d{6,12}$/.test(String(pin || ''))) return null;
-    return verifyPin(String(pin), shop.salt, shop.hash) ? shop : null;
+    const identifier = String(shopId || '').trim();
+    const secret = String(pin || '');
+    if (!identifier || !/^\d{6,12}$/.test(secret)) return null;
+
+    // Shop IDs are unique. If the user enters a shop name instead, check all
+    // exact case-insensitive name matches and accept only a unique PIN match.
+    const byId = await this.get(identifier);
+    if (byId) return verifyPin(secret, byId.salt, byId.hash) ? byId : null;
+
+    let candidates;
+    if (this.pool) {
+      const { rows } = await this.pool.query(
+        'SELECT shop_id, shop_name, pin_salt, pin_hash, rates, created_at FROM printdrop.shops WHERE LOWER(shop_name)=LOWER($1)',
+        [identifier]
+      );
+      candidates = rows.map(row => ({ shopId: row.shop_id, name: row.shop_name, salt: row.pin_salt, hash: row.pin_hash, rates: row.rates, createdAt: row.created_at }));
+    } else {
+      candidates = [...this.memory.values()].filter(shop => shop.name.toLowerCase() === identifier.toLowerCase());
+    }
+    const matches = candidates.filter(shop => verifyPin(secret, shop.salt, shop.hash));
+    return matches.length === 1 ? matches[0] : null;
   }
 
   async setRates(shopId, rates) {
