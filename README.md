@@ -1,33 +1,39 @@
 # PrintDrop Queue
 
-A single Node.js/Express service for a small print counter. The same Render Web Service hosts its static pages, API, live queue and Server-Sent Events (SSE) endpoints.
+PrintDrop Queue lets independent print shops register with their own shop link, customer QR, PIN-protected counter, live queue, and print rates. The single Node/Express service hosts the storefront, API, dashboard, and SSE feeds.
 
 ## Features
 
-- Customer upload for PDF, JPG and PNG (up to 5 MB), mobile-friendly queue status and cancellation.
-- PDF page count via `pdf-lib`, configurable B&W/color/duplex pricing and copy count.
-- In-memory-only temporary file buffers, 150 MB RAM ceiling, upload reservation against concurrent requests, 10-minute TTL and periodic zero-fill cleanup.
-- SJF queue ranking with a four-page-per-minute aging boost.
-- Shopkeeper PIN login, live queue, one-time authenticated print stream, done-and-wipe action, rates editor and QR poster.
-- 25-second SSE heartbeat, upload/login rate limiting, MIME magic-byte validation and Render health check.
+- Shop registration with a shop-selected 6–12 digit PIN stored as a unique-salt scrypt hash; each shop has a unique URL and a downloadable/printable customer QR poster.
+- Independent shop dashboards, queues, rates, sessions, and job ownership checks.
+- Customer upload for PDF/JPG/PNG (up to 5 MB), mobile-friendly live queue status, and cancellation.
+- PDF page counting, copy count, shop-specific B&W/color/duplex pricing, and one-time authenticated print stream.
+- File buffers are RAM-only, capped at 150 MB across the service, zero-filled on completion/cancellation/TTL expiry, and removed after 10 minutes. A process restart also wipes active jobs.
+- SJF queue ranking with aging, SSE updates, upload/login rate limiting, MIME magic-byte validation, and health check.
 
 ## Run locally
 
 ```sh
 npm install
 cp .env.example .env
-# Set ADMIN_PIN to a private value in .env
+# For local-only testing, leave DATABASE_URL unset: shop registration is intentionally disabled.
 npm start
 ```
 
-Open `http://localhost:10000/`, `/admin`, or `/s/raju-xerox`. For local development only, the default PIN is `1234`; set `ADMIN_PIN` before exposing the service.
+Open `http://localhost:10000/` to register a shop after setting `DATABASE_URL`, or open `/admin` and enter a shop ID plus its PIN. Customer pages use `/s/<shop-id>` and dashboards use `/admin/<shop-id>`.
 
-## Pricing defaults
+## Database setup and retention warning
 
-The attached product brief did not include a completed formula. This implementation uses B&W ₹3 per page, color ₹10 per page, and duplex ₹1 per sheet (duplex takes precedence over the B&W/color per-page rate); each rate is editable in the shop dashboard and can also be set with `BW_RATE`, `COLOR_RATE`, and `DUPLEX_RATE`.
+Set the canonical Render service's `DATABASE_URL` to the existing temporary free Postgres connection URL. Do not paste that secret into chat. The app creates only the isolated `printdrop` schema and `printdrop.shops` table; it does not modify or drop the old Dependency Ghost tables. If the database connection is missing or unavailable, shop registration cannot succeed. Set `DATABASE_SSL=false` only when connecting to a local database that does not support TLS.
 
-## Deployment and operational notes
+The selected free Render Postgres database is in **Oregon**, while the app runs in **Singapore**, so shop account reads/writes cross regions and may be slower. It is temporary and scheduled to expire on **January 12, 2027**; back up or migrate shop records before then. PDFs and other uploaded print files are never persisted to Postgres: they remain only in service RAM and are wiped when done or after 10 minutes. The vault is per-process, so restarts erase jobs and reset queue numbers; run one service instance only.
 
-`render.yaml` describes a free Singapore-region Render Web Service. Configure `ADMIN_PIN` as a private generated/secret environment variable. The vault is process memory, not durable storage: a Render restart, cold start or instance replacement wipes all active jobs and resets queue numbering. Free instances may sleep; the next request can take time to wake the service. A single in-memory queue is intended for one running instance, not horizontal scaling.
+## Pricing
 
-Node.js zero-fill is best-effort for the retained Buffer; runtime/PDF parsing may allocate internal copies that cannot be securely erased. Run checks with `npm test`.
+Defaults are B&W ₹3 per page, color ₹10 per page, and duplex ₹1 per sheet; duplex pricing takes precedence over the per-page rate. Each shop can change its own rates in the dashboard.
+
+## Checks
+
+```sh
+npm test
+```

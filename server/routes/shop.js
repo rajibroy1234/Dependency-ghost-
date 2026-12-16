@@ -1,14 +1,44 @@
 const express = require('express');
 const crypto = require('node:crypto');
-module.exports = ({ config, auth, sessions }) => {
-  const r = express.Router();
-  r.get('/:shopId', (req, res) => { if (req.params.shopId !== config.shopId) return res.status(404).json({ error: 'Shop not found.' }); res.json({ id: config.shopId, name: config.shopName, rates: config.rates }); });
-  r.post('/login', (req, res) => {
-    const pin = String(req.body.pin || ''); const a = Buffer.from(pin); const b = Buffer.from(config.adminPin);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a,b)) return res.status(401).json({ error: 'That PIN did not match.' });
-    const token = crypto.randomBytes(32).toString('hex'); const ttl = 12 * 60 * 60 * 1000; for (const [key, expiry] of sessions) if (expiry <= Date.now()) sessions.delete(key); if (sessions.size >= 500) sessions.delete(sessions.keys().next().value); sessions.set(token, Date.now() + ttl); res.cookie('printdrop_session', token, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: ttl, path: '/' }); res.json({ token, shopId: config.shopId });
+const cookieName = shopId => `printdrop_session_${String(shopId).replace(/[^a-z0-9_-]/gi,'')}`;
+module.exports = ({ shops, auth, sessions, sessionTtlMs }) => {
+  const r=express.Router();
+  r.post('/register',async(req,res,next)=>{
+    try{
+      const shop=await shops.register(req.body.name,req.body.pin);
+      const token=crypto.randomBytes(32).toString('hex');
+      sessions.set(token,{shopId:shop.shopId,expiresAt:Date.now()+sessionTtlMs});
+      res.cookie(cookieName(shop.shopId),token,{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',maxAge:sessionTtlMs,path:'/'});
+      const origin=`${req.protocol}://${req.get('host')}`;
+      res.status(201).json({shopId:shop.shopId,name:shop.name,rates:shop.rates,token,customerUrl:`${origin}/s/${encodeURIComponent(shop.shopId)}`,adminUrl:`${origin}/admin/${encodeURIComponent(shop.shopId)}`});
+    }catch(e){next(e);}
   });
-  r.post('/logout', (req,res) => { const token = String((req.get('authorization') || '').replace(/^Bearer\s+/i,'') || (req.headers.cookie || '').split(';').map(v=>v.trim()).find(v=>v.startsWith('printdrop_session='))?.slice('printdrop_session='.length) || ''); sessions.delete(decodeURIComponent(token)); res.clearCookie('printdrop_session', { httpOnly:true, sameSite:'strict', secure:process.env.NODE_ENV==='production', path:'/' }); res.json({ ok:true }); });
-  r.post('/rates', (req, res) => { if (!auth(req)) return res.status(401).json({ error: 'Shopkeeper login required.' }); for (const key of ['bw','color','duplex']) if (Number.isFinite(Number(req.body[key])) && Number(req.body[key]) >= 0 && Number(req.body[key]) <= 10000) config.rates[key] = Number(req.body[key]); res.json({ rates: config.rates }); });
+  r.get('/:shopId',async(req,res,next)=>{
+    try{const shop=await shops.get(req.params.shopId);if(!shop)return res.status(404).json({error:'Shop not found.'});res.json({shopId:shop.shopId,name:shop.name,rates:shop.rates});}catch(e){next(e);}
+  });
+  r.post('/login',async(req,res,next)=>{
+    try{
+      const shopId=String(req.body.shopId||'');
+      if(!shopId)return res.status(400).json({error:'Enter your shop link or shop ID.'});
+      const shop=await shops.authenticate(shopId,req.body.pin);
+      if(!shop)return res.status(401).json({error:'Shop ID or PIN did not match.'});
+      const token=crypto.randomBytes(32).toString('hex');
+      for(const [key,session] of sessions)if(session.expiresAt<=Date.now())sessions.delete(key);
+      if(sessions.size>=500)sessions.delete(sessions.keys().next().value);
+      sessions.set(token,{shopId,expiresAt:Date.now()+sessionTtlMs});
+      res.cookie(cookieName(shopId),token,{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',maxAge:sessionTtlMs,path:'/'});
+      res.json({token,shopId,name:shop.name});
+    }catch(e){next(e);}
+  });
+  r.post('/logout',(req,res)=>{
+    const shopId=String(req.body.shopId||'');
+    const token=String((req.get('authorization')||'').replace(/^Bearer\\s+/i,'')||'');
+    if(token){const session=sessions.get(token);if(session&&session.shopId===shopId)sessions.delete(token);}
+    res.clearCookie(cookieName(shopId),{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/'});
+    res.json({ok:true});
+  });
+  r.put('/:shopId/rates',async(req,res,next)=>{
+    try{if(!auth(req,req.params.shopId))return res.status(401).json({error:'Shopkeeper login required.'});const rates=await shops.setRates(req.params.shopId,req.body||{});if(!rates)return res.status(404).json({error:'Shop not found.'});res.json({rates});}catch(e){next(e);}
+  });
   return r;
 };
