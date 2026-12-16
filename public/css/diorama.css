@@ -107,7 +107,7 @@
   content: ""; position: absolute; z-index: -1; left: 8px; bottom: 25px; width: 5px; height: 22px;
   border-radius: 7px; background: #5e805f; transform: rotate(31deg);
 }
-@keyframes dioramaHover { 0%,100% { margin-top: 0; } 50% { margin-top: -7px; } }
+@keyframes dioramaHover { 0%,100% { translate: 0 0; } 50% { translate: 0 -7px; } }
 @keyframes dioramaShadow { 0%,100% { opacity: .82; transform: rotateX(64deg) scaleX(1); } 50% { opacity: .55; transform: rotateX(64deg) scaleX(.9); } }
 @keyframes printerBreathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @keyframes paperFeed {
@@ -116,7 +116,23 @@
   82%,100% { transform: perspective(700px) rotateX(10deg) rotateY(-16deg) rotateZ(-4deg) translate3d(0,4px,44px); }
 }
 @keyframes stackBob { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
-@media (max-width: 1160px) { .paper-slot-art { display: none; } }
+@media (max-width: 1160px) {
+  .paper-slot-art {
+    display: block;
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 370px);
+    height: 326px;
+    margin: 24px auto 0;
+  }
+}
+@media (max-width: 700px) {
+  .paper-slot-art { height: 255px; margin-top: 18px; transform: scale(.86); transform-origin: top center; }
+}
+@media (max-width: 390px) {
+  .paper-slot-art { transform: scale(.74); }
+}
 @media (prefers-reduced-motion: reduce) {
   .paper-slot-art, .paper-slot-body, .paper-slot-sheet, .paper-stack, .paper-slot-shadow { animation: none !important; }
   .paper-slot-art { transform: none !important; }
