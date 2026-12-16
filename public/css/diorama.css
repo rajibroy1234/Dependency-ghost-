@@ -1,0 +1,123 @@
+/* Decorative, dependency-free isometric print-shop scene for the landing page. */
+.paper-slot-art {
+  --scene-rx: 0deg;
+  --scene-ry: 0deg;
+  position: absolute;
+  z-index: 0;
+  top: 34px;
+  right: -178px;
+  width: 370px;
+  height: 326px;
+  perspective: 900px;
+  pointer-events: none;
+  animation: dioramaHover 6s ease-in-out infinite;
+  transform: perspective(900px) rotateX(var(--scene-rx)) rotateY(var(--scene-ry));
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1);
+}
+.paper-slot-art > * { position: absolute; transform-style: preserve-3d; }
+.paper-slot-shadow {
+  left: 35px; right: 14px; bottom: 32px; height: 52px; border-radius: 50%;
+  background: rgba(53, 40, 29, .18); filter: blur(17px);
+  transform: rotateX(64deg) translateZ(-12px);
+  animation: dioramaShadow 6s ease-in-out infinite;
+}
+.desk-platform {
+  left: 20px; top: 150px; width: 312px; height: 118px; border: 1px solid #d8c5a7; border-radius: 25px;
+  background: linear-gradient(145deg,#f1dfc4 0%,#dcc7a8 80%);
+  box-shadow: 0 22px 25px rgba(75,53,31,.16), inset 0 2px 0 rgba(255,255,255,.8);
+  transform: rotateX(62deg) rotateZ(-27deg) translateZ(-18px);
+}
+.desk-platform::after {
+  content: ""; position: absolute; left: 8%; right: 8%; top: 18%; height: 1px;
+  background: rgba(129,99,67,.16); box-shadow: 0 14px rgba(129,99,67,.1), 0 28px rgba(129,99,67,.08);
+}
+.paper-slot-body {
+  left: 93px; top: 105px; width: 164px; height: 112px; border: 1px solid #34322e; border-radius: 24px 24px 19px 19px;
+  background: linear-gradient(155deg,#55524c 0%,#292824 74%);
+  box-shadow: 0 22px 25px rgba(38,31,25,.23), inset 1px 1px 0 rgba(255,255,255,.22), inset -6px -10px 15px rgba(0,0,0,.23);
+  transform: perspective(800px) rotateX(5deg) rotateY(-17deg) rotateZ(-3deg) translateZ(30px);
+  animation: printerBreathe 6s ease-in-out infinite;
+}
+.paper-slot-body::before {
+  content: ""; position: absolute; left: 9px; right: 9px; top: -19px; height: 29px;
+  border: 1px solid #5c5850; border-radius: 18px 18px 8px 8px;
+  background: linear-gradient(150deg,#666159,#37352f);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 4px 8px rgba(0,0,0,.16);
+  transform: rotateX(19deg) translateZ(5px);
+}
+.paper-slot-body::after {
+  content: ""; position: absolute; right: -14px; top: 10px; width: 18px; height: 82px;
+  border-radius: 0 12px 12px 0; background: linear-gradient(90deg,#252420,#191815);
+  transform: rotateY(56deg); transform-origin: left center;
+}
+.paper-slot-mouth {
+  position: absolute; z-index: 2; top: 42px; left: 23px; right: 25px; height: 9px;
+  border-radius: 99px; background: #10100f; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgba(255,255,255,.15);
+  transform: translateZ(8px);
+}
+.paper-slot-brand {
+  position: absolute; z-index: 2; left: 25px; bottom: 18px; color: #eee8dd;
+  font: 700 8px var(--sans); letter-spacing: .22em; transform: translateZ(8px);
+}
+.paper-slot-sheet {
+  left: 140px; top: 39px; width: 72px; height: 104px; padding: 17px 12px;
+  border: 1px solid #e3ded4; border-radius: 4px; background: linear-gradient(135deg,#fffefa,#eae5da);
+  box-shadow: 0 13px 18px rgba(42,33,25,.16);
+  transform: perspective(700px) rotateX(10deg) rotateY(-16deg) rotateZ(-4deg) translateZ(44px);
+  animation: paperFeed 5s cubic-bezier(.4,0,.55,1) infinite;
+}
+.paper-slot-sheet::before, .paper-slot-sheet::after {
+  content: ""; display: block; height: 3px; margin: 9px 0; border-radius: 4px; background: #d8d3c9;
+}
+.paper-slot-sheet::after { width: 64%; background: #d88767; }
+.paper-stack {
+  left: 40px; top: 191px; width: 81px; height: 12px; border-radius: 2px;
+  background: #fffefa; box-shadow: 0 4px 0 #e8e1d4, 0 8px 0 #fffefa, 0 12px 9px rgba(42,33,25,.13);
+  transform: rotateY(-18deg) rotateX(12deg) rotateZ(-9deg) translateZ(5px);
+  animation: stackBob 5.5s ease-in-out infinite;
+}
+.paper-stack::before {
+  content: ""; position: absolute; left: 11px; right: 11px; top: 4px; height: 2px;
+  background: #d8d3c9; box-shadow: 0 3px #e2a38f;
+}
+.paper-cup {
+  right: 39px; top: 167px; width: 37px; height: 47px; border: 1px solid #b8755f; border-radius: 5px 5px 12px 12px;
+  background: linear-gradient(90deg,#d98567,#efb18f 58%,#c87255); box-shadow: 5px 8px 10px rgba(62,42,31,.15);
+  transform: rotateY(-13deg) rotateX(8deg) rotateZ(5deg) translateZ(7px);
+}
+.paper-cup::before {
+  content: ""; position: absolute; left: -3px; right: -3px; top: -5px; height: 8px; border: 2px solid #bd755b;
+  border-radius: 50%; background: #5a473a;
+}
+.paper-cup::after {
+  content: ""; position: absolute; right: -11px; top: 8px; width: 12px; height: 19px;
+  border: 3px solid #c77c60; border-left: 0; border-radius: 0 10px 10px 0;
+}
+.desk-plant {
+  left: 278px; top: 121px; width: 28px; height: 34px; border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(90deg,#cf795d,#edaa85); transform: translateZ(16px) rotateY(-15deg);
+}
+.desk-plant::before {
+  content: ""; position: absolute; left: 12px; bottom: 27px; width: 5px; height: 34px; border-radius: 7px;
+  background: #54775b; box-shadow: -9px 10px 0 -1px #668969, 9px 7px 0 -1px #709270, -3px -5px 0 -1px #719577;
+  transform: rotate(-4deg);
+}
+.desk-plant::after {
+  content: ""; position: absolute; z-index: -1; left: 8px; bottom: 25px; width: 5px; height: 22px;
+  border-radius: 7px; background: #5e805f; transform: rotate(31deg);
+}
+@keyframes dioramaHover { 0%,100% { margin-top: 0; } 50% { margin-top: -7px; } }
+@keyframes dioramaShadow { 0%,100% { opacity: .82; transform: rotateX(64deg) scaleX(1); } 50% { opacity: .55; transform: rotateX(64deg) scaleX(.9); } }
+@keyframes printerBreathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes paperFeed {
+  0%,13% { transform: perspective(700px) rotateX(10deg) rotateY(-16deg) rotateZ(-4deg) translate3d(0,0,44px); }
+  53% { transform: perspective(700px) rotateX(10deg) rotateY(-16deg) rotateZ(-4deg) translate3d(0,-28px,44px); }
+  82%,100% { transform: perspective(700px) rotateX(10deg) rotateY(-16deg) rotateZ(-4deg) translate3d(0,4px,44px); }
+}
+@keyframes stackBob { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@media (max-width: 1160px) { .paper-slot-art { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .paper-slot-art, .paper-slot-body, .paper-slot-sheet, .paper-stack, .paper-slot-shadow { animation: none !important; }
+  .paper-slot-art { transform: none !important; }
+}
