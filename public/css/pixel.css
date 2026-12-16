@@ -1,0 +1,320 @@
+/* PrintDrop pixel-art theme: crisp type, ink outlines, hard shadows, and a block-built printer scene. */
+:root {
+  --pixel-display: "Press Start 2P", "Courier New", monospace;
+  --pixel-ui: "Silkscreen", "Courier New", monospace;
+  --bg: #f2eee5;
+  --surface: #fffdf7;
+  --recess: #e9e1d2;
+  --line: #71695d;
+  --text: #302d28;
+  --muted: #776f64;
+  --accent: #c9795b;
+  --accent-strong: #a95740;
+  --accent-soft: #f1dfd1;
+  --green: #5d8966;
+  --red: #a7473e;
+  --shadow: 5px 5px 0 #d2c7b4;
+  --shadow-raised: 7px 7px 0 #c6baa6;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --pixel-ink: #39352e;
+  --pixel-shadow: #c8bda9;
+}
+body.dark {
+  --bg: #26241f;
+  --surface: #302e28;
+  --recess: #1e1d19;
+  --line: #746b5d;
+  --text: #f3ede1;
+  --muted: #b5aa98;
+  --accent: #df9574;
+  --accent-strong: #efaa88;
+  --accent-soft: #48342c;
+  --green: #83b28a;
+  --red: #e08779;
+  --shadow: 5px 5px 0 #171613;
+  --shadow-raised: 7px 7px 0 #171613;
+  --pixel-ink: #171613;
+  --pixel-shadow: #171613;
+}
+
+/* Display text reads like an 8-bit title card; paragraphs stay comfortable to read. */
+h1, h2, h3,
+.token, .queue-count strong, .job-token, .job-price, .rate-line b,
+.queue-position strong {
+  font-family: var(--pixel-display) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.7 !important;
+  -webkit-font-smoothing: none;
+  text-rendering: geometricPrecision;
+}
+h1 { font-size: clamp(17px, 2.4vw, 27px) !important; }
+h2 { font-size: clamp(12px, 1.35vw, 16px) !important; }
+h3 { font-size: 11px !important; }
+.hero h1 { max-width: 690px; font-size: clamp(20px, 3.25vw, 38px) !important; line-height: 1.75 !important; }
+.customer-content h1 { font-size: clamp(18px, 2.6vw, 28px) !important; }
+.queue-header h1 { font-size: clamp(16px, 2vw, 24px) !important; }
+.login-card h1 { font-size: clamp(15px, 1.7vw, 21px) !important; }
+.shop-card h2, .status-card h2, .empty-state h2, .register-heading h2, .poster-head h2 {
+  font-size: clamp(12px, 1.3vw, 15px) !important;
+  line-height: 1.85 !important;
+}
+.sidebar h2 { font-size: 12px !important; }
+.token { font-size: clamp(25px, 4.5vw, 42px) !important; }
+.queue-count strong { font-size: 22px !important; }
+.job-token { font-size: 22px !important; }
+.job-price, .rate-line b, .queue-position strong { font-family: var(--pixel-ui) !important; }
+.brand { font-family: var(--pixel-ui); letter-spacing: 0; }
+.brand-mark { font-family: var(--pixel-display) !important; border: 2px solid var(--pixel-ink); }
+.button, button, .text-button, .back-link,
+.register-field input[type="file"]::file-selector-button {
+  font-family: var(--pixel-ui) !important;
+  letter-spacing: 0 !important;
+}
+.button { font-size: 11px !important; line-height: 1.5; white-space: normal; }
+.text-button, .back-link { font-size: 13px !important; }
+
+/* Crisp, squared edges replace soft pills and blurred card shadows. */
+.brand-mark, .button, .icon-button, .shop-card, .login-card, .sidebar-box,
+.composer, .status-card, .payment-box, .queue-count, .job-card, .drop-zone,
+.payment-qr-preview, .payment-qr-row img, .queue-position, .feature-note span,
+.upload-icon, .segmented, .segment, .counter button, .rate-editor input,
+.login-card input, .payment-setup input, .register-field input, .register-card,
+dialog, #poster-canvas, .pd-book, .pd-book-page, .pd-book-leaf-face {
+  border-radius: 0 !important;
+}
+.shop-card, .login-card, .sidebar-box, .composer, .status-card, .payment-box,
+.queue-count, .job-card, .register-card, dialog {
+  border: 2px solid var(--pixel-ink) !important;
+  box-shadow: 5px 5px 0 var(--pixel-shadow) !important;
+}
+.button, .icon-button {
+  border: 2px solid var(--pixel-ink) !important;
+  box-shadow: 4px 4px 0 var(--pixel-shadow) !important;
+  transition: transform .08s steps(2, end), box-shadow .08s steps(2, end), background .12s steps(2, end) !important;
+}
+.button:hover, .icon-button:hover {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 2px 2px 0 var(--pixel-shadow) !important;
+}
+.primary { border-color: var(--pixel-ink) !important; }
+.drop-zone { border: 2px dashed var(--pixel-ink) !important; }
+.login-card input, .register-field input, .payment-setup input, .rate-editor input {
+  border: 2px solid var(--pixel-ink) !important;
+  box-shadow: 3px 3px 0 var(--pixel-shadow);
+}
+.feature-note span { border: 1px solid var(--pixel-ink); box-shadow: 2px 2px 0 var(--pixel-shadow); }
+:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+
+/* Pixel-block version of the existing printer, paper stack, plant, mug and desk. */
+.paper-slot-art {
+  display: block !important;
+  width: 260px;
+  height: 258px;
+  right: -260px;
+  image-rendering: pixelated;
+  animation-timing-function: steps(6, end) !important;
+  filter: drop-shadow(7px 7px 0 rgba(70, 57, 43, .12));
+}
+.paper-slot-shadow {
+  left: 16px;
+  right: 8px;
+  bottom: 12px;
+  height: 17px;
+  border-radius: 0;
+  background: #d3c4a8;
+  filter: none;
+  transform: skewX(-19deg);
+  animation: none;
+}
+.desk-platform {
+  position: absolute;
+  z-index: 0;
+  left: 7px;
+  right: 2px;
+  bottom: 15px;
+  height: 77px;
+  border: 3px solid #a99a7e;
+  background: #e7d4b3;
+  box-shadow: 6px 6px 0 #c8b798;
+  transform: perspective(280px) rotateX(54deg) skewX(-12deg);
+  transform-origin: center bottom;
+}
+.paper-stack {
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  bottom: 63px;
+  width: 70px;
+  height: 40px;
+  border: 3px solid #a59d8d;
+  background: #fffdf7;
+  box-shadow: 4px 4px 0 #c4b8a2;
+  transform: rotate(-4deg);
+}
+.paper-stack::before, .paper-stack::after {
+  position: absolute;
+  left: 9px;
+  right: 7px;
+  height: 4px;
+  content: "";
+  background: #c9795b;
+  box-shadow: 0 8px 0 #d7d1c4;
+}
+.paper-stack::before { top: 11px; }
+.paper-stack::after { top: 22px; right: 20px; background: #d7d1c4; box-shadow: none; }
+.paper-slot-body {
+  z-index: 3;
+  left: 48px;
+  right: 48px;
+  bottom: 48px;
+  height: 112px;
+  border: 4px solid #171613;
+  border-radius: 0;
+  background: #302e29;
+  box-shadow: 7px 7px 0 #171613, inset 5px 5px 0 #403e37;
+  transform: none;
+}
+.paper-slot-body::after {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  content: "";
+  background: #80d392;
+  box-shadow: 2px 2px 0 #171613;
+}
+.paper-slot-brand {
+  left: 17px;
+  bottom: 15px;
+  color: #f3ead7;
+  font: 400 7px var(--pixel-display);
+  letter-spacing: 0;
+}
+.paper-slot-mouth {
+  top: 15px;
+  left: 17px;
+  right: 17px;
+  height: 10px;
+  border: 3px solid #171613;
+  border-radius: 0;
+  background: #100f0d;
+  box-shadow: 0 3px 0 #171613;
+}
+.paper-slot-sheet {
+  z-index: 2;
+  left: 95px;
+  bottom: 154px;
+  width: 62px;
+  height: 93px;
+  padding: 13px 8px;
+  border: 3px solid #a9a294;
+  border-radius: 0;
+  background: #fffdf7;
+  box-shadow: 4px 4px 0 #c4b9a5;
+  transform: none;
+  animation-timing-function: steps(5, end) !important;
+}
+.paper-slot-sheet::before, .paper-slot-sheet::after {
+  height: 4px;
+  margin: 8px 0;
+  border-radius: 0;
+  background: #c7c2b6;
+}
+.paper-slot-sheet::after { width: 64%; background: #c9795b; }
+.paper-cup {
+  position: absolute;
+  z-index: 3;
+  right: 5px;
+  bottom: 48px;
+  width: 47px;
+  height: 66px;
+  border: 3px solid #9f5d48;
+  background: #d78362;
+  box-shadow: 4px 4px 0 #a85f48;
+}
+.paper-cup::before {
+  position: absolute;
+  top: 15px;
+  right: -17px;
+  width: 15px;
+  height: 27px;
+  content: "";
+  border: 5px solid #a85f48;
+  border-left: 0;
+}
+.paper-cup::after {
+  position: absolute;
+  top: -6px;
+  left: -3px;
+  width: 47px;
+  height: 9px;
+  content: "";
+  border: 3px solid #9f5d48;
+  background: #584438;
+}
+.desk-plant {
+  position: absolute;
+  z-index: 2;
+  right: 13px;
+  bottom: 112px;
+  width: 36px;
+  height: 46px;
+  border: 3px solid #a45f49;
+  background: #d78362;
+}
+.desk-plant::before {
+  position: absolute;
+  top: -65px;
+  left: 6px;
+  width: 5px;
+  height: 68px;
+  content: "";
+  background: #4f7658;
+  box-shadow: 9px 10px 0 #557e5f, 18px -5px 0 #648c6a;
+}
+.desk-plant::after {
+  position: absolute;
+  top: -2px;
+  left: -5px;
+  width: 35px;
+  height: 5px;
+  content: "";
+  background: #a45f49;
+}
+
+/* On tablets and phones, place the full pixel scene in the normal hero flow. */
+@media (max-width: 1160px) {
+  .paper-slot-art {
+    position: relative;
+    top: auto;
+    right: auto;
+    align-self: center;
+    margin: 18px auto 8px;
+  }
+  .hero { display: flex; flex-direction: column; }
+  .hero > .eyebrow { order: 0; }
+  .hero > h1 { order: 1; }
+  .hero > .lead { order: 2; }
+  .hero > .paper-slot-art { order: 3; }
+  .hero > .shopkeeper-card { order: 4; }
+  .hero > .new-shop-card { order: 5; }
+  .hero > .feature-note { order: 6; }
+}
+@media (max-width: 600px) {
+  .paper-slot-art { width: 244px; height: 238px; }
+  .hero h1 { font-size: clamp(17px, 5.4vw, 23px) !important; }
+  .customer-content h1 { font-size: clamp(15px, 4.4vw, 20px) !important; }
+  .queue-header h1 { font-size: clamp(13px, 4vw, 18px) !important; }
+  .button { font-size: 10px !important; }
+  .shop-card, .login-card, .composer, .status-card, .sidebar-box, .payment-box, .job-card {
+    box-shadow: 4px 4px 0 var(--pixel-shadow) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-slot-art { animation: none !important; }
+  .paper-slot-sheet { animation: none !important; }
+}
