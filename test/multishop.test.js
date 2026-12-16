@@ -42,5 +42,8 @@ test('queue listings and print-token access are shop-isolated and done zeroes th
   let r=await fetch(`${base}/api/shops/alpha/jobs/admin/queue`,{headers:{Authorization:'Bearer token-a'}});assert.deepEqual((await r.json()).map(j=>j.id),[a.id]);
   r=await fetch(`${base}/api/shops/alpha/jobs/${b.id}`,{headers:{Authorization:'Bearer token-a'}});assert.equal(r.status,404);
   r=await fetch(`${base}/api/shops/alpha/jobs/${a.id}/print-token`,{method:'POST',headers:{Authorization:'Bearer token-b'}});assert.equal(r.status,401);
+  r=await fetch(`${base}/api/shops/alpha/jobs/${a.id}/print-token`,{method:'POST',headers:{Authorization:'Bearer token-a'}});assert.equal(r.status,200);const {token}=await r.json();
+  r=await fetch(`${base}/api/shops/alpha/jobs/${a.id}/file?token=${encodeURIComponent(token)}`,{headers:{Authorization:'Bearer token-a'}});assert.equal(r.status,200);assert.match(r.headers.get('content-type'),/^image\/png/);assert.deepEqual(Buffer.from(await r.arrayBuffer()),png);
+  r=await fetch(`${base}/api/shops/alpha/jobs/${a.id}/file?token=${encodeURIComponent(token)}`,{headers:{Authorization:'Bearer token-a'}});assert.equal(r.status,410);
   const buffer=vault.jobs.get(a.id).buffer;r=await fetch(`${base}/api/shops/alpha/jobs/${a.id}/done`,{method:'POST',headers:{Authorization:'Bearer token-a'}});assert.equal(r.status,200);assert.ok([...buffer].every(byte=>byte===0));assert.equal(vault.jobs.has(a.id),false);
 });
