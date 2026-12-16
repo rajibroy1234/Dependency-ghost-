@@ -32,3 +32,9 @@
   .register-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .register-actions .button { width: 100%; }
 }
+
+.registration-hero { margin-top: 48px; }
+.registration-eyebrow { margin-top: 24px; }
+@media (max-width: 700px) {
+  .registration-hero { margin-top: 34px; }
+}

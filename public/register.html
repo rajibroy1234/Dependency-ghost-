@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <title>Register your print shop · PrintDrop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/motion3d.css?v=motion-1">
+  <link rel="stylesheet" href="/css/registration.css">
+</head>
+<body>
+  <main class="landing">
+    <div class="brand"><span class="brand-mark">P</span><span>PrintDrop Queue</span></div>
+    <section class="hero registration-hero">
+      <a class="back-link" href="/">← Back to homepage</a>
+      <div class="eyebrow registration-eyebrow"><i class="live-dot"></i> NEW SHOP</div>
+      <h1>Create your print counter.</h1>
+      <p class="lead">Set up a private counter with its own customer link, queue, and print rates.</p>
+      <section class="shop-card register-card">
+        <div class="register-heading">
+          <span class="caption">SHOP REGISTRATION</span>
+          <h2>Register your print shop</h2>
+          <p class="small-muted">Choose your shop name and a private counter PIN.</p>
+        </div>
+        <form id="register-form" class="register-form">
+          <label class="register-field" for="shop-name">Shop name
+            <input id="shop-name" autocomplete="organization" required minlength="2" maxlength="80" placeholder="e.g. Raju Xerox">
+          </label>
+          <label class="register-field" for="shop-pin">Create PIN <small>Choose 6–12 digits and keep it private.</small>
+            <input id="shop-pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Choose a PIN">
+          </label>
+          <label class="register-field" for="shop-pin-confirm">Confirm PIN
+            <input id="shop-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Enter the same PIN again">
+          </label>
+          <label class="register-field" for="shop-upi-id">UPI ID (optional) <small>Accept exact-amount UPI payments for print jobs.</small>
+            <input id="shop-upi-id" autocomplete="off" placeholder="name@bank">
+          </label>
+          <label class="register-field" for="shop-upi-qr">UPI QR photo (optional)
+            <small>Upload a JPG/PNG. We will decode it in your browser; if it cannot be read, a compressed copy is saved as a scan fallback.</small>
+            <input id="shop-upi-qr" type="file" accept="image/jpeg,image/png">
+            <span id="shop-upi-qr-status" class="small-muted" aria-live="polite"></span>
+          </label>
+          <button class="button primary register-submit" type="submit">Create shop counter <span>→</span></button>
+          <p id="register-error" class="error register-error" role="alert"></p>
+          <p id="register-result" class="register-result" aria-live="polite"></p>
+          <p class="register-security">Your PIN is stored as a one-way hash. Uploaded print files stay in temporary memory only.</p>
+        </form>
+      </section>
+    </section>
+    <footer>Shop registrations use temporary free database storage and are scheduled to expire January 12, 2027.</footer>
+  </main>
+  <script src="/js/vendor/jsQR.js" defer></script>
+  <script src="/js/shopAuth.js?v=upi-setup-1" defer></script>
+  <script src="/js/home.js?v=upi-setup-1" defer></script>
+</body>
+</html>
