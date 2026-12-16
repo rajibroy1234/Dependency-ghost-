@@ -1,0 +1,3 @@
+const test=require('node:test');const assert=require('node:assert/strict');const Vault=require('../server/store/ramVault');
+test('vault refuses buffers past RAM cap and zero-fills on wipe',()=>{const v=new Vault(3,10000);const buf=Buffer.from('abc');const j=v.add({buffer:buf,mime:'x',originalName:'a',pages:1,copies:1,mode:'bw',duplex:false,price:3});assert.ok(j);assert.equal(v.add({buffer:Buffer.from('x')}),null);assert.equal(v.stats().usedBytes,3);assert.equal(v.wipe(j.id),true);assert.deepEqual([...buf],[0,0,0]);assert.equal(v.stats().usedBytes,0)});
+test('expired jobs are wiped during sweep',()=>{const v=new Vault(10,1);const j=v.add({buffer:Buffer.from('z'),mime:'x',originalName:'z'});v.sweep(j.expiresAt);assert.equal(v.jobs.has(j.id),false)});

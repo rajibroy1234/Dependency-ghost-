@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: printdrop-queue
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAX_FILE_MB
+        value: "5"
+      - key: MAX_RAM_MB
+        value: "150"
+      - key: JOB_TTL_SECONDS
+        value: "600"
+      - key: ADMIN_PIN
+        generateValue: true

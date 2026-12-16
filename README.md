@@ -1,33 +1,33 @@
-# Ghost Lab Academy — Learn physics by doing
+# PrintDrop Queue
 
-Ghost Lab is a browser-based physics learning platform that pairs short explanations with equations, adjustable virtual experiments, and knowledge checks. Its dark, Linear-inspired interface keeps the course map and free-play simulation in one workspace. Learning progress is saved locally on the device; no account or network service is required for the learning experience.
+A single Node.js/Express service for a small print counter. The same Render Web Service hosts its static pages, API, live queue and Server-Sent Events (SSE) endpoints.
 
-## Learning experience
+## Features
 
-- **7 guided chapters and 50 concepts:** mechanics, waves and sound, optics, electricity and magnetism, thermodynamics, modern physics, and astronomy/advanced physics.
-- **Topic lessons:** concise, topic-specific explanations and equations, with a recommended sequence beginning with gravity, Newton’s laws, free fall, and projectile motion.
-- **Interactive chapter models:** adjust experiment variables and see calculated results update live.
-- **Knowledge checks:** answer a multiple-choice question and receive immediate feedback before marking a lesson complete.
-- **Concept library:** search the complete 50-concept catalogue.
-- **Progress tracking:** lesson completions persist in local storage and roll up by chapter.
-- **Free-play sandbox:** Stable Fluids on a fixed 1/60 s timestep, dye emitter and force-stir tools, pressurized jelly, spring lattices and cloth, painted/erasable obstacles, velocity vectors, and simulation telemetry.
+- Customer upload for PDF, JPG and PNG (up to 5 MB), mobile-friendly queue status and cancellation.
+- PDF page count via `pdf-lib`, configurable B&W/color/duplex pricing and copy count.
+- In-memory-only temporary file buffers, 150 MB RAM ceiling, upload reservation against concurrent requests, 10-minute TTL and periodic zero-fill cleanup.
+- SJF queue ranking with a four-page-per-minute aging boost.
+- Shopkeeper PIN login, live queue, one-time authenticated print stream, done-and-wipe action, rates editor and QR poster.
+- 25-second SSE heartbeat, upload/login rate limiting, MIME magic-byte validation and Render health check.
 
 ## Run locally
 
-Requirements: Node.js 22+ and pnpm 11.25.0.
-
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+npm install
+cp .env.example .env
+# Set ADMIN_PIN to a private value in .env
+npm start
 ```
 
-## Verify
+Open `http://localhost:10000/`, `/admin`, or `/s/raju-xerox`. For local development only, the default PIN is `1234`; set `ADMIN_PIN` before exposing the service.
 
-```sh
-pnpm test
-pnpm build
-```
+## Pricing defaults
 
-## Android
+The attached product brief did not include a completed formula. This implementation uses B&W ₹3 per page, color ₹10 per page, and duplex ₹1 per sheet (duplex takes precedence over the B&W/color per-page rate); each rate is editable in the shop dashboard and can also be set with `BW_RATE`, `COLOR_RATE`, and `DUPLEX_RATE`.
 
-The Capacitor wrapper is configured for Ghost Lab. Pushes to `main` run the Android debug build and upload an installable APK artifact. The current app release version is shown in `android/app/build.gradle`.
+## Deployment and operational notes
+
+`render.yaml` describes a free Singapore-region Render Web Service. Configure `ADMIN_PIN` as a private generated/secret environment variable. The vault is process memory, not durable storage: a Render restart, cold start or instance replacement wipes all active jobs and resets queue numbering. Free instances may sleep; the next request can take time to wake the service. A single in-memory queue is intended for one running instance, not horizontal scaling.
+
+Node.js zero-fill is best-effort for the retained Buffer; runtime/PDF parsing may allocate internal copies that cannot be securely erased. Run checks with `npm test`.

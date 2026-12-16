@@ -1,37 +1,22 @@
 {
-  "name": "mouth-to-sfx",
-  "private": true,
+  "name": "printdrop-queue",
   "version": "1.0.0",
-  "type": "module",
-  "packageManager": "pnpm@11.25.0",
+  "private": true,
+  "description": "Ephemeral RAM-only print shop queue with live customer tracking",
+  "main": "server/index.js",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test",
-    "preview": "vite preview --host 0.0.0.0",
-    "cap:add:android": "cap add android",
-    "cap:sync": "cap sync android",
-    "android:debug": "cd android && ./gradlew assembleDebug"
-  },
-  "dependencies": {
-    "@capacitor/android": "8.7.1",
-    "@capacitor/core": "8.7.1",
-    "@vitejs/plugin-react": "4.3.4",
-    "jszip": "3.10.1",
-    "lucide-react": "0.468.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "three": "0.187.0",
-    "typescript": "5.7.2",
-    "vite": "6.4.6"
-  },
-  "devDependencies": {
-    "@capacitor/cli": "8.7.1",
-    "@types/react": "18.3.18",
-    "@types/react-dom": "18.3.5",
-    "@types/three": "0.187.0"
+    "start": "node server/index.js",
+    "test": "node --test"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "multer": "^2.0.2",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4"
   }
 }
