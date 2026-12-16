@@ -17,7 +17,7 @@
  async function loadQueue(){try{render(await api(`${base()}/jobs/admin/queue`))}catch(error){if(error.message==='Shopkeeper login required.')showLogin('Your sign-in expired. Enter your shop PIN to continue.')}}
  async function printJob(job){
   // Open synchronously from the button click so mobile browsers do not block the preview as a popup.
-  const preview=window.open('about:blank','_blank');if(!preview){alert('Allow pop-ups for this site to print the customer file.');return}
+  const preview=window.open('about:blank','_blank');if(!preview){alert('Allow pop-ups for this site to print the customer file.');return}preview.addEventListener('afterprint',()=>{try{preview.close()}finally{window.focus()}});
   preview.document.write('<!doctype html><title>Preparing print preview…</title><p style="font:16px system-ui;padding:24px">Preparing the customer file…</p>');
   try{
    const data=await api(`${base()}/jobs/${job.id}/print-token`,{method:'POST'}),response=await fetch(`${base()}/jobs/${job.id}/file?token=${encodeURIComponent(data.token)}`,{credentials:'same-origin',cache:'no-store'});
