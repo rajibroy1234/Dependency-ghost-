@@ -223,3 +223,108 @@ dialog::backdrop { background: rgba(27, 24, 20, .58); backdrop-filter: blur(3px)
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+
+/* Full-page book leaf used only during navigation. */
+#pd-book-transition {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4vw;
+  perspective: 1800px;
+  background: radial-gradient(ellipse at center, rgba(74, 58, 43, .2), rgba(24, 20, 16, .68));
+  cursor: wait;
+  touch-action: none;
+  animation: pd-scene-in .16s ease-out both;
+}
+.pd-book {
+  position: relative;
+  width: min(92vw, 980px);
+  height: min(74vh, 660px);
+  min-height: 270px;
+  transform: rotateX(3deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, .32));
+}
+.pd-book-page,
+.pd-book-leaf-face {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  overflow: hidden;
+  background-color: #fffdf7;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 37px, rgba(126, 108, 83, .075) 38px, transparent 39px);
+}
+.pd-book-page--left {
+  left: 0;
+  border-radius: 12px 0 0 12px;
+  box-shadow: inset -13px 0 17px -17px rgba(42, 31, 23, .7);
+}
+.pd-book-page--right {
+  right: 0;
+  border-radius: 0 12px 12px 0;
+  box-shadow: inset 13px 0 17px -17px rgba(42, 31, 23, .62);
+}
+.pd-book-spine {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 7px);
+  width: 14px;
+  background: linear-gradient(90deg, rgba(79, 57, 38, .14), rgba(255, 255, 255, .34) 48%, rgba(79, 57, 38, .12));
+}
+.pd-book-leaf {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: pd-page-flip .72s cubic-bezier(.62, .02, .32, 1) both;
+}
+.pd-book-leaf-face {
+  inset: 0;
+  width: 100%;
+  backface-visibility: hidden;
+  border-radius: 0 12px 12px 0;
+  box-shadow: inset 13px 0 20px -18px rgba(42, 31, 23, .65);
+}
+.pd-book-leaf-front {
+  background-color: #fffefb;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 37px, rgba(126, 108, 83, .075) 38px, transparent 39px), linear-gradient(90deg, #f0ece3 0%, #fffefb 8%, #fffefb 100%);
+}
+.pd-book-leaf-back {
+  transform: rotateY(180deg);
+  background-color: #f8f5ed;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 37px, rgba(126, 108, 83, .065) 38px, transparent 39px), linear-gradient(270deg, #e8e2d7, #fffdf7 14%);
+}
+.pd-book-transition--back .pd-book-leaf {
+  right: 50%;
+  left: auto;
+  transform-origin: right center;
+  animation-name: pd-page-flip-back;
+}
+.pd-book-transition--back .pd-book-leaf-face { border-radius: 12px 0 0 12px; }
+@keyframes pd-scene-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pd-page-flip {
+  from { transform: rotateY(0); }
+  to { transform: rotateY(-168deg); }
+}
+@keyframes pd-page-flip-back {
+  from { transform: rotateY(0); }
+  to { transform: rotateY(168deg); }
+}
+@media (max-width: 600px) {
+  .pd-book { width: 94vw; height: min(68vh, 520px); min-height: 230px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pd-book-transition { display: none !important; }
+}
