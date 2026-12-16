@@ -6,7 +6,7 @@ class RamVault {
     const id = crypto.randomBytes(12).toString('hex');
     const now = Date.now();
     const ticket = this.nextTicket++;
-    const job = { id, ticket, shopId: data.shopId, buffer: data.buffer, mime: data.mime, originalName: data.originalName, pages: data.pages, copies: data.copies, mode: data.mode, duplex: data.duplex, price: data.price, createdAt: now, expiresAt: now + this.ttlMs, state: 'queued', fileToken: crypto.randomBytes(24).toString('hex'), cancelToken: crypto.randomBytes(24).toString('hex'), fileUsed: false };
+    const job = { id, ticket, shopId: data.shopId, buffer: data.buffer, mime: data.mime, originalName: data.originalName, pages: data.pages, copies: data.copies, mode: data.mode, duplex: data.duplex, price: data.price, createdAt: now, expiresAt: now + this.ttlMs, state: 'queued', paymentClaimed: false, paidAt: null, fileToken: crypto.randomBytes(24).toString('hex'), cancelToken: crypto.randomBytes(24).toString('hex'), fileUsed: false };
     this.jobs.set(id, job); this.bytes += job.buffer.length; return job;
   }
   wipe(id) {

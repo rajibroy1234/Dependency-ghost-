@@ -1,12 +1,12 @@
 (()=>{
- const $=selector=>document.querySelector(selector),form=$('#register-form'),error=$('#register-error'),result=$('#register-result'),submit=form.querySelector('[type="submit"]');
+ const $=selector=>document.querySelector(selector),form=$('#register-form'),error=$('#register-error'),result=$('#register-result'),submit=form.querySelector('[type="submit"]');let qrFallbackData='';$('#shop-upi-qr').addEventListener('change',async()=>{const file=$('#shop-upi-qr').files[0];if(!file)return;const status=$('#shop-upi-qr-status');status.textContent='Reading QR…';try{const scanned=await window.handleQrImageUpload(file,$('#shop-upi-id'));qrFallbackData=scanned.qrFallbackData;status.textContent=scanned.decoded?`UPI ID decoded: ${scanned.upiId}`:'QR could not be decoded; a compressed scan fallback will be saved.'}catch(e){qrFallbackData='';status.textContent=e.message;$('#shop-upi-qr').value=''}});
  form.addEventListener('submit',async event=>{
   event.preventDefault();error.textContent='';result.replaceChildren();
-  const name=$('#shop-name').value.trim(),pin=$('#shop-pin').value,confirmPin=$('#shop-pin-confirm').value;
+  const name=$('#shop-name').value.trim(),pin=$('#shop-pin').value,confirmPin=$('#shop-pin-confirm').value,upiId=$('#shop-upi-id').value.trim();
   if(pin!==confirmPin){error.textContent='The PINs do not match. Please check both entries.';$('#shop-pin-confirm').focus();return;}
   submit.disabled=true;submit.textContent='Creating your counter…';
   try{
-   const response=await fetch('/api/shop/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,pin})});
+   const response=await fetch('/api/shop/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,pin,upiId,qrFallbackData})});
    const data=await response.json();if(!response.ok)throw Error(data.error||'Registration failed. Please try again.');
    localStorage.setItem('printdrop-last-shop-id',data.shopId);const done=document.createElement('strong');done.textContent=`${data.name} is ready.`;result.append(done);const shopIdNote=document.createElement('span');shopIdNote.className='register-result-copy';shopIdNote.textContent=`Your Shop ID: ${data.shopId}. You can sign in later with this ID or your exact shop name and PIN.`;result.append(document.createElement('br'),shopIdNote);
    const details=document.createElement('span');details.className='register-result-copy';details.textContent='Keep this customer link to share with your customers: ';result.append(document.createElement('br'),details);
