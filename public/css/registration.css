@@ -1,20 +1,34 @@
-/* Shop registration: labels and controls always stack, including narrow screens. */
-.register-card{display:block;margin-top:22px;padding:clamp(20px,4vw,30px)}
-.register-heading h2{margin:8px 0 5px}
-.register-heading .small-muted{max-width:440px;margin:0;line-height:1.55}
-.register-form{display:grid;grid-template-columns:minmax(0,1fr);gap:17px;margin-top:22px;width:100%}
-.register-field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%;font-size:13px;font-weight:700;color:var(--text)}
-.register-field small{font-size:11px;font-weight:400;line-height:1.45;color:var(--muted)}
-.register-field input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:49px;margin:0;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:14px var(--sans);transition:border-color .15s,box-shadow .15s}
-.register-field input::placeholder{color:var(--muted);opacity:.72}
-.register-field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
-.register-submit{width:100%;min-height:48px;margin-top:2px}
-.register-error{min-height:0;margin:0}
-.register-result{margin:0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
-.register-result a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:2px}
-.register-result .button{margin-top:10px}
-.register-security{margin:0;padding:12px 14px;border-radius:11px;background:var(--recess);color:var(--muted);font-size:11px;line-height:1.55}
-@media(max-width:700px){.register-card{margin-top:18px;padding:20px}.register-form{gap:15px;margin-top:18px}.register-field input{min-height:50px;font-size:16px}.register-submit{min-height:50px}}
-.register-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.register-actions .button{min-height:42px}
-@media(max-width:700px){.register-actions{display:grid;grid-template-columns:minmax(0,1fr)}.register-actions .button{width:100%}}
+/* Registration layout is deliberately single-column to keep labels and validation clear. */
+.register-card { display: block; margin-top: 22px; padding: clamp(21px, 4vw, 31px); }
+.register-heading h2 { margin: 8px 0 5px; }
+.register-heading .small-muted { max-width: 440px; margin: 0; line-height: 1.6; }
+.register-form { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 17px; margin-top: 23px; }
+.register-field { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; color: var(--text); font-size: 13px; font-weight: 700; }
+.register-field small { color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.5; }
+.register-field input {
+  display: block; width: 100%; min-width: 0; min-height: 49px; margin: 0; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text);
+  font: 14px var(--sans); transition: border-color .18s, box-shadow .18s, background .18s;
+}
+.register-field input::placeholder { color: var(--muted); opacity: .72; }
+.register-field input:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.register-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.register-field input[type="file"] { min-height: 46px; padding: 9px; color: var(--muted); font-size: 12px; }
+.register-field input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent-strong); font: 600 11px var(--sans); cursor: pointer; }
+.register-submit { width: 100%; min-height: 49px; margin-top: 2px; }
+.register-error { min-height: 0; margin: 0; }
+.register-result { margin: 0; overflow-wrap: anywhere; font-size: 12px; line-height: 1.65; }
+.register-result a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.register-result .button { margin-top: 10px; }
+.register-security { margin: 0; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--recess); color: var(--muted); font-size: 11px; line-height: 1.6; }
+.register-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.register-actions .button { min-height: 42px; }
+@media (max-width: 700px) {
+  .register-card { margin-top: 18px; padding: 20px; }
+  .register-form { gap: 15px; margin-top: 19px; }
+  .register-field input { min-height: 50px; font-size: 16px; }
+  .register-field input[type="file"] { font-size: 13px; }
+  .register-submit { min-height: 50px; }
+  .register-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .register-actions .button { width: 100%; }
+}
