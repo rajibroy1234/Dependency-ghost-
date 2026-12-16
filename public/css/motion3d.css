@@ -1,0 +1,162 @@
+/* Lightweight editorial 3D motion layer. All effects are decorative and GPU-friendly. */
+.motion-card {
+  position: relative;
+  transform: perspective(1100px) rotateX(0deg) rotateY(0deg) translateZ(0);
+  transform-style: preserve-3d;
+  transition: transform .48s cubic-bezier(.22,1,.36,1), box-shadow .35s ease;
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+}
+.motion-card.motion-active {
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(4px);
+  transition: transform .12s ease-out, box-shadow .22s ease;
+  will-change: transform;
+}
+.motion-card::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(300px circle at var(--mx) var(--my), rgba(217,119,87,.15), transparent 68%);
+  transition: opacity .24s ease;
+}
+.motion-card.motion-active::before { opacity: 1; }
+.motion-card > * { position: relative; z-index: 2; }
+
+/* Token card arrives with a single physical turn after a successful upload. */
+.ticket-flip-in {
+  transform-origin: center 58%;
+  backface-visibility: hidden;
+  animation: tokenTurnIn .82s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes tokenTurnIn {
+  0% { opacity: 0; transform: perspective(1100px) rotateY(-82deg) rotateX(5deg) translate3d(24px,8px,-34px) scale(.96); }
+  58% { opacity: 1; transform: perspective(1100px) rotateY(9deg) rotateX(-1deg) translate3d(-2px,0,12px) scale(1.015); }
+  100% { opacity: 1; transform: perspective(1100px) rotateY(0) rotateX(0) translate3d(0,0,0) scale(1); }
+}
+
+/* Re-order and wipe cues for the live counter queue. */
+.queue-list { perspective: 1200px; transform-style: preserve-3d; }
+.job-card { transform-style: preserve-3d; backface-visibility: hidden; }
+.job-card.wiping {
+  position: relative;
+  overflow: hidden;
+  transform-origin: center top;
+  animation: paperWipeOut .58s cubic-bezier(.4,0,.2,1) forwards;
+  pointer-events: none;
+}
+@keyframes paperWipeOut {
+  0% { opacity: 1; transform: perspective(1000px) rotateX(0) translateZ(0) scale(1); }
+  44% { opacity: .94; transform: perspective(1000px) rotateX(15deg) translateY(2px) translateZ(24px) scale(.985); box-shadow: 0 26px 44px rgba(37,29,23,.2); }
+  100% { opacity: 0; transform: perspective(1000px) rotateX(-54deg) translateY(30px) translateZ(-12px) scale(.9); }
+}
+.wipe-particles {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* CSS-built paper slot: no model downloads, WebGL setup, or extra dependencies. */
+.hero { position: relative; }
+.hero > :not(.paper-slot-art) { position: relative; z-index: 1; }
+.paper-slot-art {
+  position: absolute;
+  z-index: 0;
+  top: 122px;
+  right: -158px;
+  width: 138px;
+  height: 162px;
+  perspective: 850px;
+  pointer-events: none;
+  animation: slotFloat 5.5s ease-in-out infinite;
+}
+.paper-slot-shadow {
+  position: absolute;
+  left: 13px;
+  right: 8px;
+  bottom: 8px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(39,32,26,.16);
+  filter: blur(8px);
+  transform: rotateX(65deg);
+  animation: shadowBreath 5.5s ease-in-out infinite;
+}
+.paper-slot-body {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 18px;
+  height: 74px;
+  border-radius: 14px 14px 18px 18px;
+  border: 1px solid #4b4944;
+  background: linear-gradient(145deg,#383733 0%,#242320 72%);
+  box-shadow: 0 17px 22px rgba(30,25,20,.18), inset 1px 1px 0 rgba(255,255,255,.16), inset -4px -6px 9px rgba(0,0,0,.22);
+  transform: rotateX(8deg) rotateY(-8deg);
+}
+.paper-slot-brand {
+  position: absolute;
+  left: 18px;
+  bottom: 20px;
+  color: #e9e4da;
+  font: 700 7px var(--sans);
+  letter-spacing: .18em;
+}
+.paper-slot-mouth {
+  position: absolute;
+  top: 12px;
+  left: 17px;
+  right: 17px;
+  height: 7px;
+  border-radius: 99px;
+  background: #11110f;
+  box-shadow: inset 0 2px 3px #000, 0 1px 0 rgba(255,255,255,.12);
+}
+.paper-slot-sheet {
+  position: absolute;
+  left: 29px;
+  bottom: 75px;
+  width: 72px;
+  height: 80px;
+  padding: 13px 9px;
+  border: 1px solid #e4dfd5;
+  border-radius: 3px;
+  background: linear-gradient(135deg,#fffefa,#ece8de);
+  box-shadow: 0 8px 12px rgba(30,25,20,.12);
+  transform: rotateX(8deg) rotateY(-8deg) translateZ(1px);
+  animation: paperFeed 5.5s cubic-bezier(.42,0,.58,1) infinite;
+}
+.paper-slot-sheet::before, .paper-slot-sheet::after {
+  content: "";
+  display: block;
+  height: 3px;
+  margin: 8px 0;
+  border-radius: 4px;
+  background: #d7d2c8;
+}
+.paper-slot-sheet::after { width: 64%; background: #e3a48f; }
+@keyframes slotFloat { 0%,100% { transform: translateY(0) rotateY(-3deg); } 50% { transform: translateY(-7px) rotateY(3deg); } }
+@keyframes shadowBreath { 0%,100% { opacity: .8; transform: rotateX(65deg) scaleX(1); } 50% { opacity: .55; transform: rotateX(65deg) scaleX(.88); } }
+@keyframes paperFeed {
+  0%,12% { transform: rotateX(8deg) rotateY(-8deg) translate3d(0,-5px,8px); }
+  54% { transform: rotateX(8deg) rotateY(-8deg) translate3d(0,-35px,1px); }
+  82%,100% { transform: rotateX(8deg) rotateY(-8deg) translate3d(0,8px,-12px); }
+}
+
+@media (max-width: 1160px) { .paper-slot-art { display: none; } }
+@media (hover: none), (pointer: coarse) {
+  .motion-card { transform: none !important; }
+  .motion-card::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .motion-card, .motion-card.motion-active { transform: none !important; }
+}
