@@ -140,6 +140,24 @@ pd-mascot[state="error"] .m-expr-err,
 pd-mascot[state="error"] .m-fx-sweat { display: block; }
 pd-mascot[state="error"] .m-fx-sweat { animation: pxMascotBob .7s steps(2, end) infinite; }
 pd-mascot[state="error"] .m-led { fill: var(--px-error); animation: pxMascotLed .4s steps(2, end) infinite; }
+/* Active mascots run a short pixel-snapped loop and finish at their exact origin. */
+pd-mascot[state="idle"],
+pd-mascot[state="loading"],
+pd-mascot[state="printing"] { animation: pxMascotRunTravel 1.2s steps(8, end) infinite; }
+pd-mascot[state="idle"] .m-foot-left,
+pd-mascot[state="loading"] .m-foot-left,
+pd-mascot[state="printing"] .m-foot-left { animation: pxMascotFootLeft .2s steps(2, end) infinite; }
+pd-mascot[state="idle"] .m-foot-right,
+pd-mascot[state="loading"] .m-foot-right,
+pd-mascot[state="printing"] .m-foot-right { animation: pxMascotFootRight .2s steps(2, end) infinite; }
+@keyframes pxMascotRunTravel {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(14%); }
+  50% { transform: translateX(0); }
+  75% { transform: translateX(-14%); }
+}
+@keyframes pxMascotFootLeft { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-1px, -1px); } }
+@keyframes pxMascotFootRight { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } }
 @keyframes pxMascotBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 @keyframes pxMascotJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes pxMascotShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }
@@ -150,6 +168,7 @@ pd-mascot[state="error"] .m-led { fill: var(--px-error); animation: pxMascotLed 
 @keyframes pxMascotEyeOpen { 0%, 91% { opacity: 1; } 92%, 100% { opacity: 0; } }
 @keyframes pxMascotEyeShut { 0%, 91% { opacity: 0; } 92%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
+  pd-mascot { animation: none !important; }
   pd-mascot *, pd-mascot *::before, pd-mascot *::after { animation: none !important; }
   pd-mascot[state="idle"] .m-expr-blink { opacity: 0 !important; }
 }
