@@ -13,9 +13,10 @@
   --red: #a7473e;
   --shadow: 0 8px 30px rgba(46, 38, 28, .07);
   --shadow-raised: 0 18px 54px rgba(46, 38, 28, .12);
-  --serif: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --display: 'Rajdhani', 'Barlow Semi Condensed', Arial, sans-serif;
+  --serif: var(--display);
   --sans: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
-  --mono: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --mono: var(--display);
   --radius-sm: 12px;
   --radius-md: 20px;
   --radius-lg: 28px;
