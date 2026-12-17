@@ -1,7 +1,7 @@
 /* PrintDrop pixel-art theme: crisp type, ink outlines, hard shadows, and a block-built printer scene. */
 :root {
-  --pixel-display: "Press Start 2P", "Courier New", monospace;
-  --pixel-ui: "Silkscreen", "Courier New", monospace;
+  --pixel-display: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif;
+  --pixel-ui: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif;
   --bg: #f2eee5;
   --surface: #fffdf7;
   --recess: #e9e1d2;
