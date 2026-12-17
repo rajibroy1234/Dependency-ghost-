@@ -255,31 +255,13 @@ p, .lead, .login-card > p, .status-card p, .empty-state p,
 
 /* Soft depth layered beneath the original crisp pixel-edge shadows. */
 body {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--line) 58%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--line) 58%, transparent) 1px, transparent 1px) !important;
+  background-image: none !important;
   background-color: var(--bg) !important;
-  background-size: 30px 30px !important;
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 body.dark {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--line) 34%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--line) 34%, transparent) 1px, transparent 1px) !important;
+  background-image: none !important;
   background-color: var(--bg) !important;
-}
-/* A gentle warm screen tint across the whole app; it never blocks interaction. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
-  pointer-events: none;
-  background: rgba(255, 213, 142, .105);
-}
-body.dark::after { background: rgba(255, 166, 83, .055); }
-@media print {
-  body::after { display: none !important; }
 }
 .shop-card, .login-card, .composer, .status-card, .sidebar-box,
 .queue-count, .job-card, .payment-box, .register-card,

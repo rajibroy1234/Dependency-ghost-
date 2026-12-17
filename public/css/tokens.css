@@ -1,25 +1,25 @@
 :root {
   color-scheme: light;
-  --bg: #f7f5f0;
-  --surface: #fffefc;
-  --recess: #f1eee7;
-  --line: #e2dbcf;
-  --text: #302b25;
-  --muted: #746c62;
-  --accent: #a85b43;
-  --accent-strong: #984832;
-  --accent-soft: #f3e3da;
-  --green: #50745a;
-  --red: #a7473e;
-  --shadow: 0 8px 30px rgba(46, 38, 28, .07);
-  --shadow-raised: 0 18px 54px rgba(46, 38, 28, .12);
-  --display: 'Rajdhani', 'Barlow Semi Condensed', Arial, sans-serif;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --recess: #f5f5f5;
+  --line: #d8d9de;
+  --text: #10162f;
+  --muted: #555b6d;
+  --accent: #3a10e5;
+  --accent-strong: #2c0bb5;
+  --accent-soft: #f0edff;
+  --green: #008a27;
+  --red: #be1809;
+  --shadow: 0 2px 8px rgba(16, 22, 47, .08);
+  --shadow-raised: 0 12px 32px rgba(16, 22, 47, .12);
+  --display: 'Inter', system-ui, sans-serif;
   --serif: var(--display);
-  --sans: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
-  --mono: var(--display);
-  --radius-sm: 12px;
-  --radius-md: 20px;
-  --radius-lg: 28px;
+  --sans: 'Inter', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
 }
 
 * { box-sizing: border-box; }
@@ -27,9 +27,7 @@ html { min-height: 100%; scroll-behavior: smooth; }
 body {
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 84% 9%, rgba(218, 183, 157, .19), transparent 27rem),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -37,22 +35,20 @@ body {
 }
 body.dark {
   color-scheme: dark;
-  --bg: #201f1b;
-  --surface: #2a2924;
-  --recess: #191916;
-  --line: #414037;
-  --text: #f1eee6;
-  --muted: #aaa59a;
-  --accent: #dc8a6d;
-  --accent-strong: #ec9b7c;
-  --accent-soft: #41302a;
-  --green: #78b18d;
-  --red: #e08779;
-  --shadow: 0 8px 30px rgba(0, 0, 0, .2);
-  --shadow-raised: 0 18px 54px rgba(0, 0, 0, .34);
-  background:
-    radial-gradient(ellipse at 84% 9%, rgba(173, 104, 73, .12), transparent 27rem),
-    var(--bg);
+  --bg: #10162f;
+  --surface: #1d2340;
+  --recess: #0a0d1c;
+  --line: rgba(255, 255, 255, .2);
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, .72);
+  --accent: #ffd300;
+  --accent-strong: #e5bd00;
+  --accent-soft: rgba(255, 211, 0, .12);
+  --green: #aee938;
+  --red: #e85d7f;
+  --shadow: 0 2px 8px rgba(0, 0, 0, .24);
+  --shadow-raised: 0 12px 32px rgba(0, 0, 0, .36);
+  background: var(--bg);
 }
 
 a { color: inherit; text-decoration: none; }
