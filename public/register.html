@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/motion3d.css?v=motion-1">
   <link rel="stylesheet" href="/css/registration.css">
-<link rel="stylesheet" href="/css/pixel.css?v=pixel-1"><link rel="stylesheet" href="/css/ui-polish.css?v=dashboard-registration-1"></head>
+<link rel="stylesheet" href="/css/pixel.css?v=pixel-1"><link rel="stylesheet" href="/css/ui-polish.css?v=dashboard-registration-2"></head>
 <body>
   <main class="landing">
     <div class="brand"><span class="brand-mark">P</span><span>PrintDrop Queue</span></div>
@@ -34,7 +34,7 @@
             <span class="pin-input-wrap"><input id="shop-pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Choose a PIN"><button class="pin-visibility" type="button" data-target="shop-pin" aria-pressed="false">Show</button></span>
           </div>
           <div class="register-field"><label for="shop-pin-confirm">Confirm PIN</label>
-            <span class="pin-input-wrap"><input id="shop-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Enter the same PIN again"><button class="pin-visibility" type="button" data-target="shop-pin-confirm" aria-pressed="false">Show</button></span>
+            <span class="pin-input-wrap"><input id="shop-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Enter the same PIN again"><button class="pin-visibility" type="button" data-target="shop-pin-confirm" aria-pressed="false">Show</button></span><span id="pin-match-status" class="pin-match" aria-live="polite"></span>
           </div>
           <label class="register-field" for="shop-upi-id">UPI ID (optional) <small>Accept exact-amount UPI payments for print jobs.</small>
             <input id="shop-upi-id" autocomplete="off" placeholder="name@bank">
