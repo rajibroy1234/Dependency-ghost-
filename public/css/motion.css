@@ -1,0 +1,101 @@
+/* Shared retro-pixel visual language for every PrintDrop page.
+   Presentation only: no event handlers, state changes, or new UI behavior. */
+:root {
+  --px-ink: #1c1b18;
+  --px-paper: #fffdf9;
+  --px-subtle: #efeae0;
+  --px-terracotta: #c46b4f;
+  --px-sage: #5ea86e;
+  --px-shadow: #cfc7b8;
+  --px-snap: 80ms;
+}
+
+/* Keep the existing warm-paper palette and dark-mode token overrides. */
+body {
+  --pixel-ink: var(--text);
+  --pixel-shadow: var(--line);
+}
+
+/* One crisp, square-edged surface system from landing through dashboard. */
+.shop-card,
+.composer,
+.status-card,
+.login-card,
+.sidebar-box,
+.queue-count,
+.job-card,
+.queue-position,
+.optional-upi,
+.register-security,
+#empty-state {
+  border-radius: 0 !important;
+  box-shadow: 3px 3px 0 var(--pixel-shadow, var(--line));
+}
+
+/* Shared geometry and type for interactive controls across all pages. */
+.button,
+button,
+.icon-button,
+.segment,
+.counter button,
+.text-button,
+.pin-visibility,
+.register-field input,
+.login-card input,
+.rate-editor input,
+.payment-setup input,
+.optional-upi {
+  border-radius: 0 !important;
+}
+
+.button,
+button,
+.text-button,
+.register-field input[type="file"]::file-selector-button,
+.payment-setup input[type="file"]::file-selector-button {
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+
+.button,
+button,
+.icon-button,
+.job-card,
+.queue-count,
+.sidebar-box,
+.shop-card {
+  transition-timing-function: steps(2, end);
+}
+
+.button:active,
+button:active,
+.icon-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: none !important;
+}
+
+/* Keyboard focus remains clear while matching the sharp-edged art direction. */
+:focus-visible {
+  outline: 2px solid var(--accent-strong, var(--px-terracotta));
+  outline-offset: 3px;
+  border-radius: 0 !important;
+}
+
+/* Square status lamps unify the existing live/connection indicators. */
+.live-dot,
+.pd-led-sq {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
