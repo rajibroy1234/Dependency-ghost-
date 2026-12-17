@@ -486,3 +486,271 @@ body.dark .payment-reported { background: #46371f !important; color: #f6d89a !im
   .live-dot { animation: none !important; }
   .shop-card, .login-card, .composer, .status-card, .job-card, .register-card, .pd-signin-card { transition: none !important; }
 }
+
+
+/* Gamut core alignment: official palette, typography, geometry and interaction states. */
+@font-face {
+  font-family: 'Apercu';
+  src: url('https://www.codecademy.com/gamut/apercu-regular-pro.woff2') format('woff2'), url('https://www.codecademy.com/gamut/apercu-regular-pro.woff') format('woff');
+  font-style: normal; font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: 'Apercu';
+  src: url('https://www.codecademy.com/gamut/apercu-bold-pro.woff2') format('woff2'), url('https://www.codecademy.com/gamut/apercu-bold-pro.woff') format('woff');
+  font-style: normal; font-weight: 700 900; font-display: swap;
+}
+@font-face {
+  font-family: 'Suisse Mono';
+  src: url('https://www.codecademy.com/gamut/SuisseIntlMono-Regular-WebS.woff2') format('woff2'), url('https://www.codecademy.com/gamut/SuisseIntlMono-Regular-WebS.woff') format('woff');
+  font-style: normal; font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: 'Suisse Mono';
+  src: url('https://www.codecademy.com/gamut/SuisseIntlMono-Bold-WebS.woff2') format('woff2'), url('https://www.codecademy.com/gamut/SuisseIntlMono-Bold-WebS.woff') format('woff');
+  font-style: normal; font-weight: 700 900; font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --g-navy: #10162f;
+  --g-purple: #3a10e5;
+  --g-purple-hover: #5533ff;
+  --g-beige: #fff0e5;
+  --g-green: #008a27;
+  --g-red: #be1809;
+  --g-yellow: #ffd300;
+  --g-white: #fff;
+  --g-radius-sm: 2px;
+  --g-radius-md: 4px;
+  --g-radius-lg: 8px;
+  --bg: var(--g-beige);
+  --surface: var(--g-white);
+  --recess: #fff8f2;
+  --line: rgba(16, 22, 47, .28);
+  --text: var(--g-navy);
+  --muted: #555b6d;
+  --accent: var(--g-purple);
+  --accent-strong: var(--g-purple-hover);
+  --accent-soft: #f0edff;
+  --green: var(--g-green);
+  --red: var(--g-red);
+  --shadow: 0 0 0 transparent;
+  --shadow-raised: -8px 8px 0 var(--g-navy);
+  --radius-sm: var(--g-radius-sm);
+  --radius-md: var(--g-radius-md);
+  --radius-lg: var(--g-radius-lg);
+  --display: 'Apercu', Arial, sans-serif;
+  --sans: 'Apercu', Arial, sans-serif;
+  --mono: 'Suisse Mono', 'IBM Plex Mono', monospace;
+  --g-action-ink: var(--g-white);
+}
+body.dark {
+  color-scheme: dark;
+  --bg: var(--g-navy);
+  --surface: #1c2340;
+  --recess: #0b1025;
+  --line: rgba(255, 255, 255, .26);
+  --text: var(--g-white);
+  --muted: #c5c9d6;
+  --accent: var(--g-yellow);
+  --accent-strong: #ffe066;
+  --accent-soft: #282849;
+  --green: #aee938;
+  --red: #ff8075;
+  --shadow-raised: -8px 8px 0 var(--g-yellow);
+  --g-action-ink: var(--g-navy);
+}
+html { background: var(--bg); }
+body, body.dark {
+  background: var(--bg) !important;
+  background-image: none !important;
+  color: var(--text) !important;
+  font-family: 'Apercu', Arial, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+body::after { display: none !important; content: none !important; }
+h1, h2, h3, h4, h5, h6, p, label, a, button, input, select, textarea,
+.brand, .pd-card-title, .pd-last-shop, .eyebrow, .side-heading, .caption,
+.button, .text-button, .segment, .shopkeeper-signin, .register-submit {
+  font-family: 'Apercu', Arial, sans-serif !important;
+}
+.token, .queue-count strong, .job-token, .job-price, .rate-line b,
+.queue-position strong, code, pre, .counter {
+  font-family: 'Suisse Mono', 'IBM Plex Mono', monospace !important;
+}
+h1, h2, h3, h4 { color: var(--text); letter-spacing: -.025em !important; }
+::selection { color: var(--g-navy) !important; background: var(--g-yellow) !important; }
+:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; box-shadow: none !important; }
+
+/* Gamut's compact geometry: small radii, restrained surfaces and a solid hover offset. */
+.shop-card, .login-card, .composer, .status-card, .sidebar-box,
+.queue-count, .job-card, .payment-box, .register-card, .pd-signin-card,
+.shop-settings, dialog, .new-shop-card.pd-signin-card {
+  border: 1px solid var(--line) !important;
+  border-radius: var(--g-radius-md) !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+.shop-card, .login-card, .composer, .status-card, .job-card,
+.register-card, .pd-signin-card, .sidebar-box, .queue-count {
+  transition: box-shadow .14s ease, border-color .14s ease !important;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shop-card:hover, .login-card:hover, .composer:hover, .status-card:hover,
+  .job-card:hover, .register-card:hover, .pd-signin-card:hover,
+  .sidebar-box:hover, .queue-count:hover { box-shadow: -8px 8px 0 var(--text) !important; }
+}
+
+/* Gamut CTA: standard 40px, compact 32px, offset solid shadow and crisp states. */
+.button, button, .pd-btn-ink, .pd-global-nav .pd-nav-cta {
+  min-height: 40px !important;
+  padding: 8px 16px !important;
+  border: 2px solid transparent !important;
+  border-radius: var(--g-radius-md) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.25 !important;
+  text-transform: none !important;
+  box-shadow: -4px 4px 0 var(--text) !important;
+  transition: transform .12s ease, box-shadow .12s ease, color .12s ease, background-color .12s ease, border-color .12s ease !important;
+}
+.button.primary, button.primary, .pd-btn-ink, .pd-global-nav .pd-nav-cta,
+a.button.primary, a.pd-btn-ink {
+  background: var(--accent) !important;
+  color: var(--g-action-ink) !important;
+  border-color: var(--accent) !important;
+}
+.button.primary:hover, button.primary:hover, .pd-btn-ink:hover,
+.pd-global-nav .pd-nav-cta:hover, a.button.primary:hover, a.pd-btn-ink:hover {
+  background: var(--accent-strong) !important;
+  border-color: var(--accent-strong) !important;
+  transform: translate(2px, -2px) !important;
+  box-shadow: -6px 6px 0 var(--text) !important;
+}
+.button.primary:active, button.primary:active, .pd-btn-ink:active,
+.pd-global-nav .pd-nav-cta:active { transform: translate(-4px, 4px) !important; box-shadow: 0 0 0 transparent !important; }
+.button.outline, button.outline, .button.secondary, button.secondary {
+  border-color: var(--text) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  box-shadow: -4px 4px 0 var(--text) !important;
+}
+.button.outline:hover, button.outline:hover, .button.secondary:hover, button.secondary:hover {
+  background: var(--recess) !important;
+  transform: translate(2px, -2px) !important;
+  box-shadow: -6px 6px 0 var(--text) !important;
+}
+.button.small, button.small, .shop-actions .button, .job-actions button {
+  min-height: 32px !important;
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+  box-shadow: -3px 3px 0 var(--text) !important;
+}
+.button:disabled, button:disabled, .button[aria-disabled="true"] {
+  transform: none !important; box-shadow: none !important; cursor: not-allowed !important; opacity: .55 !important;
+}
+.icon-button, .segment { border-radius: var(--g-radius-md) !important; }
+.segmented { border-radius: var(--g-radius-md) !important; background: var(--recess) !important; }
+.segment.active { background: var(--accent) !important; color: var(--g-action-ink) !important; box-shadow: none !important; }
+
+/* Accessible form controls with clear keyboard focus, preserving all existing inputs. */
+.login-card input, .register-field input, .payment-setup input, .rate-editor input,
+select, textarea, input[type="text"], input[type="email"], input[type="password"],
+input[type="tel"], input[type="number"] {
+  min-height: 40px !important;
+  padding: 8px 12px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--g-radius-md) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+.login-card input:focus, .register-field input:focus,
+.payment-setup input:focus, .rate-editor input:focus,
+select:focus, textarea:focus, input:focus {
+  border-color: var(--accent) !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 1px !important;
+  box-shadow: none !important;
+}
+.register-security, .optional-upi, .payment-box, .drop-zone,
+.price-pill, .queue-position, .privacy.centered, .feature-note span, .pd-chip {
+  border-radius: var(--g-radius-md) !important;
+}
+.register-security { border-color: var(--line) !important; background: var(--recess) !important; }
+
+/* Match the tighter treatment on legacy, more-specific app components. */
+.brand-mark {
+  border-radius: var(--g-radius-sm) !important;
+  background: var(--g-navy) !important;
+  color: var(--g-white) !important;
+  box-shadow: none !important;
+}
+.pd-global-header { border-bottom: 1px solid var(--line) !important; }
+.pd-global-nav .pd-nav-cta { min-height: 40px !important; padding-inline: 16px !important; }
+.landing-home > .hero > h1 { font-weight: 700 !important; letter-spacing: -.035em !important; }
+.landing-home > .hero > h1 span { color: var(--text) !important; }
+.landing-home > .hero > .eyebrow, .customer-content > .eyebrow,
+.registration-hero > .eyebrow, .login-card .eyebrow { color: var(--accent) !important; }
+.hero h1 span, .customer-content h1 span, .queue-header h1 span,
+.pd-chip i, .queue-count strong, .job-token { color: var(--accent) !important; }
+.pd-card-bar { background: var(--recess) !important; }
+.pd-chip { border: 1px solid var(--line) !important; background: var(--recess) !important; color: var(--text) !important; }
+.feature-note span { border: 1px solid var(--line) !important; background: var(--surface) !important; color: var(--muted) !important; }
+.drop-zone, .queue-count, .job-card, .shop-settings { border-radius: var(--g-radius-md) !important; }
+.shop-settings > summary { color: var(--muted) !important; }
+.admin-top { border-bottom: 1px solid var(--line) !important; background: var(--surface) !important; }
+.sidebar { background: color-mix(in srgb, var(--surface) 70%, var(--bg)) !important; }
+.payment-reported { background: #fff0e5 !important; color: #704715 !important; }
+body.dark .payment-reported { background: #46371f !important; color: #ffe4a8 !important; }
+.ui-toast { border-radius: var(--g-radius-md) !important; }
+
+/* Higher-specificity legacy hooks, still visual-only and with no markup/JS changes. */
+body .landing .new-shop-card a.button.primary.new-shop-cta,
+body .landing .new-shop-card a.button.primary.new-shop-cta:link,
+body .landing .new-shop-card a.button.primary.new-shop-cta:visited,
+body .register-form > button.button.primary.register-submit {
+  min-height: 40px !important;
+  padding: 8px 16px !important;
+  border: 2px solid var(--accent) !important;
+  border-radius: var(--g-radius-md) !important;
+  background: var(--accent) !important;
+  color: var(--g-action-ink) !important;
+  box-shadow: -4px 4px 0 var(--text) !important;
+}
+body .landing .new-shop-card a.button.primary.new-shop-cta:hover,
+body .register-form > button.button.primary.register-submit:hover {
+  border-color: var(--accent-strong) !important;
+  background: var(--accent-strong) !important;
+  transform: translate(2px, -2px) !important;
+  box-shadow: -6px 6px 0 var(--text) !important;
+}
+body .landing .new-shop-card a.button.primary.new-shop-cta:active,
+body .register-form > button.button.primary.register-submit:active {
+  transform: translate(-4px, 4px) !important;
+  box-shadow: 0 0 0 transparent !important;
+}
+body .register-field .pin-visibility {
+  min-height: 32px !important;
+  padding: 4px 12px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--g-radius-sm) !important;
+  background: var(--surface) !important;
+  color: var(--accent) !important;
+  box-shadow: -3px 3px 0 var(--text) !important;
+}
+body .registration-back { border-radius: var(--g-radius-md) !important; box-shadow: none !important; }
+
+@media (max-width: 700px) {
+  .button, button, .pd-btn-ink { min-height: 40px !important; }
+  .shop-actions .button, .job-actions button { min-height: 32px !important; }
+  .landing-home > .hero > h1 { letter-spacing: -.03em !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-card, .login-card, .composer, .status-card, .job-card,
+  .register-card, .pd-signin-card, .button, button, .pd-btn-ink { transition: none !important; }
+}
+@media print {
+  body, body::after { background: white !important; color: black !important; }
+  .button, button, .pd-btn-ink { box-shadow: none !important; }
+}
