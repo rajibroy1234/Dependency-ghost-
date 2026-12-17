@@ -109,6 +109,7 @@ pd-mascot {
   line-height: 0;
   user-select: none;
   vertical-align: middle;
+  animation: pxMascotRunTravel 1.2s steps(8, end) infinite;
   --px-body: color-mix(in srgb, var(--text, #1c1b18) 88%, var(--bg, #fffdf9));
   --px-highlight: color-mix(in srgb, var(--text, #1c1b18) 72%, var(--surface, #fffdf9));
   --px-error: var(--red, #c94a3d);
@@ -140,16 +141,9 @@ pd-mascot[state="error"] .m-expr-err,
 pd-mascot[state="error"] .m-fx-sweat { display: block; }
 pd-mascot[state="error"] .m-fx-sweat { animation: pxMascotBob .7s steps(2, end) infinite; }
 pd-mascot[state="error"] .m-led { fill: var(--px-error); animation: pxMascotLed .4s steps(2, end) infinite; }
-/* Active mascots run a short pixel-snapped loop and finish at their exact origin. */
-pd-mascot[state="idle"],
-pd-mascot[state="loading"],
-pd-mascot[state="printing"] { animation: pxMascotRunTravel 1.2s steps(8, end) infinite; }
-pd-mascot[state="idle"] .m-foot-left,
-pd-mascot[state="loading"] .m-foot-left,
-pd-mascot[state="printing"] .m-foot-left { animation: pxMascotFootLeft .2s steps(2, end) infinite; }
-pd-mascot[state="idle"] .m-foot-right,
-pd-mascot[state="loading"] .m-foot-right,
-pd-mascot[state="printing"] .m-foot-right { animation: pxMascotFootRight .2s steps(2, end) infinite; }
+/* Every state travels in a short pixel-snapped loop and finishes at its origin. */
+pd-mascot .m-foot-left { animation: pxMascotFootLeft .2s steps(2, end) infinite; }
+pd-mascot .m-foot-right { animation: pxMascotFootRight .2s steps(2, end) infinite; }
 @keyframes pxMascotRunTravel {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(14%); }
