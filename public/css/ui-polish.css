@@ -213,3 +213,10 @@ body { background-image: radial-gradient(color-mix(in srgb, var(--line) 5%, tran
   .pd-anim-paper, .pd-anim-led, .pd-anim-steam { animation: none !important; }
   .pd-btn-ink, .pd-btn-arrow { transition: none !important; }
 }
+
+/* New Shop uses the same framed window language as Shopkeeper; keep its coral CTA. */
+.new-shop-card.pd-signin-card { margin-top: 30px; }
+.new-shop-card .new-shop-cta { width: 100%; min-height: 64px; justify-content: center; }
+@media (max-width: 700px) {
+  .new-shop-card.pd-signin-card { margin-top: 18px; }
+}
