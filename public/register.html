@@ -11,12 +11,11 @@
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/motion3d.css?v=motion-1">
   <link rel="stylesheet" href="/css/registration.css">
-<link rel="stylesheet" href="/css/pixel.css?v=pixel-1"><link rel="stylesheet" href="/css/ui-polish.css?v=dashboard-registration-2"></head>
+<link rel="stylesheet" href="/css/pixel.css?v=pixel-1"><link rel="stylesheet" href="/css/ui-polish.css?v=dashboard-registration-3"></head>
 <body>
+  <header class="admin-top registration-top"><a class="brand" href="/"><span class="brand-mark">P</span><span>PrintDrop</span></a><div class="top-right"><a class="registration-back" href="/">← BACK</a><button id="theme-toggle" class="icon-button" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button></div></header>
   <main class="landing">
-    <div class="brand"><span class="brand-mark">P</span><span>PrintDrop Queue</span></div>
     <section class="hero registration-hero">
-      <a class="back-link registration-back" href="/">← Back</a>
       <div class="eyebrow registration-eyebrow"><i class="live-dot"></i> NEW SHOP</div>
       <h1>Create your print counter.</h1>
       <p class="lead">Set up a private counter with its own customer link, queue, and print rates.</p>
@@ -36,14 +35,19 @@
           <div class="register-field"><label for="shop-pin-confirm">Confirm PIN</label>
             <span class="pin-input-wrap"><input id="shop-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="new-password" required placeholder="Enter the same PIN again"><button class="pin-visibility" type="button" data-target="shop-pin-confirm" aria-pressed="false">Show</button></span><span id="pin-match-status" class="pin-match" aria-live="polite"></span>
           </div>
-          <label class="register-field" for="shop-upi-id">UPI ID (optional) <small>Accept exact-amount UPI payments for print jobs.</small>
-            <input id="shop-upi-id" autocomplete="off" placeholder="name@bank">
-          </label>
-          <label class="register-field" for="shop-upi-qr">UPI QR photo (optional)
-            <small>Upload a JPG/PNG. We will decode it in your browser; if it cannot be read, a compressed copy is saved as a scan fallback.</small>
-            <input id="shop-upi-qr" type="file" accept="image/jpeg,image/png">
-            <span id="shop-upi-qr-status" class="small-muted" aria-live="polite"></span>
-          </label>
+          <details class="optional-upi">
+            <summary>+ ADD UPI PAYMENT NOW (OPTIONAL)</summary>
+            <div class="optional-upi-fields">
+              <label class="register-field" for="shop-upi-id">UPI ID (optional) <small>Accept exact-amount UPI payments for print jobs.</small>
+                <input id="shop-upi-id" autocomplete="off" placeholder="name@bank">
+              </label>
+              <label class="register-field" for="shop-upi-qr">UPI QR photo (optional)
+                <small>Upload a JPG/PNG. We will decode it in your browser; if it cannot be read, a compressed copy is saved as a scan fallback.</small>
+                <input id="shop-upi-qr" type="file" accept="image/jpeg,image/png">
+                <span id="shop-upi-qr-status" class="small-muted" aria-live="polite"></span>
+              </label>
+            </div>
+          </details>
           <button class="button primary register-submit" type="submit">Register new shop <span>→</span></button>
           <p id="register-error" class="error register-error" role="alert"></p>
           <p id="register-result" class="register-result" aria-live="polite"></p>
@@ -55,6 +59,6 @@
   </main>
   <script src="/js/vendor/jsQR.js" defer></script>
   <script src="/js/shopAuth.js?v=upi-setup-1" defer></script>
-  <script src="/js/home.js?v=registration-reveal-1" defer></script>
+  <script src="/js/home.js?v=registration-reveal-2" defer></script>
 <script src="/js/page-turn.js?v=bookflip-1" defer></script></body>
 </html>
