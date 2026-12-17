@@ -489,26 +489,7 @@ body.dark .payment-reported { background: #46371f !important; color: #f6d89a !im
 
 
 /* Gamut core alignment: official palette, typography, geometry and interaction states. */
-@font-face {
-  font-family: 'Apercu';
-  src: url('https://www.codecademy.com/gamut/apercu-regular-pro.woff2') format('woff2'), url('https://www.codecademy.com/gamut/apercu-regular-pro.woff') format('woff');
-  font-style: normal; font-weight: 400; font-display: swap;
-}
-@font-face {
-  font-family: 'Apercu';
-  src: url('https://www.codecademy.com/gamut/apercu-bold-pro.woff2') format('woff2'), url('https://www.codecademy.com/gamut/apercu-bold-pro.woff') format('woff');
-  font-style: normal; font-weight: 700 900; font-display: swap;
-}
-@font-face {
-  font-family: 'Suisse Mono';
-  src: url('https://www.codecademy.com/gamut/SuisseIntlMono-Regular-WebS.woff2') format('woff2'), url('https://www.codecademy.com/gamut/SuisseIntlMono-Regular-WebS.woff') format('woff');
-  font-style: normal; font-weight: 400; font-display: swap;
-}
-@font-face {
-  font-family: 'Suisse Mono';
-  src: url('https://www.codecademy.com/gamut/SuisseIntlMono-Bold-WebS.woff2') format('woff2'), url('https://www.codecademy.com/gamut/SuisseIntlMono-Bold-WebS.woff') format('woff');
-  font-style: normal; font-weight: 700 900; font-display: swap;
-}
+/* Preserve the existing strict font-src policy: use the page's permitted Google fonts. */
 :root {
   color-scheme: light;
   --g-navy: #10162f;
@@ -538,9 +519,9 @@ body.dark .payment-reported { background: #46371f !important; color: #f6d89a !im
   --radius-sm: var(--g-radius-sm);
   --radius-md: var(--g-radius-md);
   --radius-lg: var(--g-radius-lg);
-  --display: 'Apercu', Arial, sans-serif;
-  --sans: 'Apercu', Arial, sans-serif;
-  --mono: 'Suisse Mono', 'IBM Plex Mono', monospace;
+  --display: 'Inter', system-ui, sans-serif;
+  --sans: 'Inter', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --g-action-ink: var(--g-white);
 }
 body.dark {
@@ -564,18 +545,18 @@ body, body.dark {
   background: var(--bg) !important;
   background-image: none !important;
   color: var(--text) !important;
-  font-family: 'Apercu', Arial, sans-serif !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
   letter-spacing: 0 !important;
 }
 body::after { display: none !important; content: none !important; }
 h1, h2, h3, h4, h5, h6, p, label, a, button, input, select, textarea,
 .brand, .pd-card-title, .pd-last-shop, .eyebrow, .side-heading, .caption,
 .button, .text-button, .segment, .shopkeeper-signin, .register-submit {
-  font-family: 'Apercu', Arial, sans-serif !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
 }
 .token, .queue-count strong, .job-token, .job-price, .rate-line b,
 .queue-position strong, code, pre, .counter {
-  font-family: 'Suisse Mono', 'IBM Plex Mono', monospace !important;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace !important;
 }
 h1, h2, h3, h4 { color: var(--text); letter-spacing: -.025em !important; }
 ::selection { color: var(--g-navy) !important; background: var(--g-yellow) !important; }
