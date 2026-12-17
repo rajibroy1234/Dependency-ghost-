@@ -1,0 +1,46 @@
+/* Shared retro-pixel motion for customer upload and shop dashboard. */
+/* Customer paper-feed, block progress, thermal ticket and live pixel status. */
+.pixel-upload-progress { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 12px; border: 2px solid var(--pixel-ink); background: var(--recess); color: var(--text); }
+.pixel-upload-progress[hidden], .cold-start-loader[hidden] { display: none !important; }
+.upload-feed-scene { position: relative; width: 55px; height: 44px; flex: 0 0 55px; }
+.feed-printer { position: absolute; right: 1px; bottom: 3px; width: 31px; height: 19px; border: 3px solid var(--pixel-ink); background: var(--accent); box-shadow: 3px 3px 0 var(--pixel-shadow); }
+.feed-printer::before { position: absolute; top: -11px; left: 4px; width: 14px; height: 10px; content: ""; border: 2px solid var(--pixel-ink); background: var(--surface); }
+.feed-printer i { position: absolute; right: 3px; top: 4px; width: 4px; height: 4px; background: var(--green); }
+.feed-paper { position: absolute; z-index: 1; left: 6px; top: 2px; width: 14px; height: 20px; border: 2px solid var(--pixel-ink); background: var(--surface); animation: paperFeedIn .72s steps(4, end) infinite; }
+@keyframes paperFeedIn { 0% { transform: translateY(0); } 100% { transform: translate(27px, 18px); opacity: .2; } }
+.upload-progress-copy { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.upload-progress-copy strong { font: 700 10px var(--mono, monospace); letter-spacing: .05em; }
+.upload-progress-copy > span { color: var(--muted); font: 500 8px var(--mono, monospace); }
+.pixel-progress, .cold-start-bar { display: flex; gap: 3px; height: 10px; margin-top: 4px; }
+.pixel-progress i, .cold-start-bar i { display: block; flex: 1; border: 1px solid var(--pixel-ink); background: transparent; }
+.pixel-progress i { animation: pixelProgress 1.05s steps(8, end) infinite; }
+.pixel-progress i:nth-child(2) { animation-delay: .11s; } .pixel-progress i:nth-child(3) { animation-delay: .22s; } .pixel-progress i:nth-child(4) { animation-delay: .33s; } .pixel-progress i:nth-child(5) { animation-delay: .44s; } .pixel-progress i:nth-child(6) { animation-delay: .55s; } .pixel-progress i:nth-child(7) { animation-delay: .66s; } .pixel-progress i:nth-child(8) { animation-delay: .77s; }
+@keyframes pixelProgress { 0%, 18% { background: var(--green); } 19%, 100% { background: transparent; } }
+.composer.uploading .drop-zone { border-style: solid; border-color: var(--green); }
+.pd-receipt { position: relative; overflow: hidden; padding-bottom: 31px; border-radius: 0; clip-path: inset(0 0 0 0); }
+.status-card.pd-receipt.ticket-flip-in { animation: receiptRoll .72s steps(6, end) both; }
+@keyframes receiptRoll { from { clip-path: inset(0 0 100% 0); transform: translateY(-9px); } to { clip-path: inset(0 0 0 0); transform: translateY(0); } }
+.receipt-edge { position: absolute; right: 0; bottom: 0; left: 0; height: 9px; background: var(--pixel-ink); clip-path: polygon(0 0,2.5% 100%,5% 0,7.5% 100%,10% 0,12.5% 100%,15% 0,17.5% 100%,20% 0,22.5% 100%,25% 0,27.5% 100%,30% 0,32.5% 100%,35% 0,37.5% 100%,40% 0,42.5% 100%,45% 0,47.5% 100%,50% 0,52.5% 100%,55% 0,57.5% 100%,60% 0,62.5% 100%,65% 0,67.5% 100%,70% 0,72.5% 100%,75% 0,77.5% 100%,80% 0,82.5% 100%,85% 0,87.5% 100%,90% 0,92.5% 100%,95% 0,97.5% 100%,100% 0,100% 0); }
+.pixel-printing-icon { width: 25px; height: 18px; position: relative; margin: 14px 0 -6px; border: 3px solid var(--pixel-ink); background: var(--accent); }
+.pixel-printing-icon::before { content: ""; position: absolute; left: 4px; top: -9px; width: 10px; height: 7px; border: 2px solid var(--pixel-ink); background: var(--surface); }
+.pixel-printing-icon i { position: absolute; bottom: -7px; left: 4px; width: 10px; height: 6px; background: var(--surface); border: 2px solid var(--pixel-ink); animation: printSheet .6s steps(2, end) infinite; }
+.pixel-printing-icon i + i { display: none; }
+@keyframes printSheet { 50% { transform: translateY(3px); } }
+.pixel-wiped-state { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; color: var(--green); font: 700 10px var(--mono, monospace); letter-spacing: .03em; }
+.pixel-shield { display: grid; width: 22px; height: 22px; place-items: center; border: 2px solid var(--green); background: color-mix(in srgb, var(--green) 12%, var(--surface)); color: var(--green); font: 700 14px var(--sans, sans-serif); clip-path: polygon(0 0,100% 0,100% 68%,50% 100%,0 68%); }
+.sound-settings .small-muted { margin-bottom: 0; }
+.sound-toggle { display: flex; align-items: center; gap: 8px; color: var(--text); font: 600 11px var(--sans, Arial, sans-serif); cursor: pointer; }
+.sound-toggle input { width: 16px; height: 16px; accent-color: var(--green); }
+.cold-start-loader { position: fixed; z-index: 9999; inset: 0; display: grid; place-items: center; padding: 22px; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.cold-start-box { width: min(100%, 310px); padding: 20px; border: 2px solid var(--pixel-ink); background: var(--surface); box-shadow: 5px 5px 0 var(--pixel-shadow); color: var(--text); }
+.cold-start-box strong { font: 700 11px var(--mono, monospace); letter-spacing: .04em; }
+.cold-start-box small { display: block; margin-top: 10px; color: var(--muted); font: 10px var(--mono, monospace); }
+.cold-start-led { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--green); animation: pixel-led-blink .55s steps(2, end) infinite; }
+.cold-start-bar i { border-width: 2px; animation: coldStartFill 1.1s steps(8, end) infinite; }
+.cold-start-bar i:nth-child(2) { animation-delay: .13s; } .cold-start-bar i:nth-child(3) { animation-delay: .26s; } .cold-start-bar i:nth-child(4) { animation-delay: .39s; } .cold-start-bar i:nth-child(5) { animation-delay: .52s; } .cold-start-bar i:nth-child(6) { animation-delay: .65s; } .cold-start-bar i:nth-child(7) { animation-delay: .78s; } .cold-start-bar i:nth-child(8) { animation-delay: .91s; }
+@keyframes coldStartFill { 0%, 20% { background: var(--green); } 21%, 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .feed-paper, .pixel-progress i, .pixel-printing-icon i, .cold-start-led, .cold-start-bar i { animation: none !important; }
+  .status-card.pd-receipt.ticket-flip-in { animation: none !important; }
+}
+

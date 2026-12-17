@@ -61,36 +61,36 @@
     const context = canvas.getContext('2d');
     if (!context) { canvas.remove(); return resolve(); }
     context.scale(dpr, dpr);
-    const width = rect.width;
-    const height = rect.height;
-    const colors = ['#d97757', '#403d38', '#bcb5a9', '#e8b19e'];
-    const bits = Array.from({ length: 32 }, () => ({
-      x: Math.random() * width,
-      y: height * (.25 + Math.random() * .55),
-      vx: (Math.random() - .45) * 105,
-      vy: -25 - Math.random() * 65,
-      size: 2 + Math.random() * 3.5,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      spin: (Math.random() - .5) * 5
-    }));
-    const start = performance.now();
-    const duration = 570;
+    const width = rect.width, height = rect.height, block = 8;
+    const columns = Math.ceil(width / block), rows = Math.ceil(height / block);
+    const cells = Array.from({ length: columns * rows }, (_, index) => index);
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    const background = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#faf9f5';
+    const ink = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#26231f';
+    const start = performance.now(), duration = 570;
     const draw = now => {
       const t = Math.min(1, (now - start) / duration);
       context.clearRect(0, 0, width, height);
-      for (const bit of bits) {
-        const seconds = t * .72;
-        const x = bit.x + bit.vx * seconds;
-        const y = bit.y + bit.vy * seconds + 85 * seconds * seconds;
-        context.globalAlpha = Math.max(0, 1 - t * 1.15);
-        context.fillStyle = bit.color;
-        context.save();
-        context.translate(x, y);
-        context.rotate(bit.spin * t);
-        context.fillRect(-bit.size / 2, -bit.size / 2, bit.size, bit.size * 1.65);
-        context.restore();
+      const visible = Math.floor(cells.length * Math.min(1, t * 1.22));
+      context.fillStyle = background;
+      for (let i = 0; i < visible; i++) {
+        const cell = cells[i], x = (cell % columns) * block, y = Math.floor(cell / columns) * block;
+        context.fillRect(x, y, block, block);
       }
-      context.globalAlpha = 1;
+      if (t > .56) {
+        context.globalAlpha = Math.min(1, (t - .56) * 5);
+        context.fillStyle = ink;
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = '700 13px monospace';
+        context.fillText('00 00', width / 2, height / 2 - 7);
+        context.font = '700 8px monospace';
+        context.fillText('0 BYTES IN RAM', width / 2, height / 2 + 10);
+        context.globalAlpha = 1;
+      }
       if (t < 1) requestAnimationFrame(draw);
       else { canvas.remove(); resolve(); }
     };
