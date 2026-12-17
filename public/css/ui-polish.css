@@ -170,3 +170,46 @@ body { background-image: radial-gradient(color-mix(in srgb, var(--line) 5%, tran
   .live-dot { animation: none !important; }
   .ui-toast, .counter-ram-fill { transition: none !important; }
 }
+
+
+/* Landing hero: crisp pixel-grid printer and retro terminal sign-in card. */
+.pd-hero-art { display: flex; justify-content: center; margin: 18px 0 20px; }
+.pd-pixel-printer { display: block; width: min(290px, 82vw); height: auto; image-rendering: pixelated; }
+.pd-anim-paper { animation: pdPaperFeed 3.2s steps(4) infinite; transform-box: fill-box; transform-origin: top; }
+.pd-anim-led { animation: pdLedBlink 1.8s steps(2) infinite; }
+.pd-anim-steam { animation: pdSteamRise 2.4s steps(3) infinite; }
+@keyframes pdPaperFeed { 0%,45% { transform: translateY(0); } 70% { transform: translateY(4px); } 100% { transform: translateY(0); } }
+@keyframes pdLedBlink { 0%,70% { opacity: 1; } 71%,100% { opacity: .45; } }
+@keyframes pdSteamRise { 0% { transform: translateY(2px); opacity: 0; } 40% { transform: translateY(0); opacity: .75; } 85% { transform: translateY(-3px); opacity: .35; } 100% { transform: translateY(-4px); opacity: 0; } }
+.pd-signin-card { overflow: hidden; border: 2px solid var(--pixel-ink); border-radius: 0; background: var(--surface); box-shadow: 4px 4px 0 var(--pixel-shadow); }
+.pd-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px; border-bottom: 2px solid var(--pixel-ink); background: var(--recess); color: var(--text); font: 700 11px var(--sans, Arial, sans-serif); letter-spacing: .08em; }
+.pd-card-bar-left, .pd-card-bar-right { display: flex; align-items: center; gap: 7px; }
+.pd-px-icon { width: 13px; height: 13px; flex-shrink: 0; color: var(--pixel-ink); }
+.pd-win-dots { display: inline-flex; gap: 4px; }
+.pd-win-dots i { display: block; width: 6px; height: 6px; background: var(--pixel-ink); }
+.pd-win-dots i.empty { border: 1px solid var(--pixel-ink); background: transparent; box-sizing: border-box; }
+.pd-last-shop { display: inline-flex; align-items: center; gap: 5px; max-width: 150px; overflow: hidden; padding: 2px 6px; border: 1px solid var(--pixel-ink); background: var(--surface); color: var(--text); font: 700 9px var(--sans, Arial, sans-serif); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.pd-last-shop[hidden] { display: none; }
+.pd-led-sq { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; background: var(--green); }
+.pd-card-body { padding: 20px 18px 22px; }
+.pd-card-title { margin: 0 0 8px; color: var(--text); font: 400 16px/1.7 var(--pixel-display, monospace) !important; }
+.pd-card-desc { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.pd-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.pd-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 48%, var(--recess)); color: var(--text); font: 700 9px var(--sans, Arial, sans-serif); letter-spacing: .06em; }
+.pd-chip i { display: inline-block; width: 4px; height: 4px; background: var(--accent); }
+.pd-btn-ink { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 14px 16px; border: 2px solid #1c1b18; border-radius: 0; background: #1c1b18; color: #fffdf9; box-shadow: 3px 3px 0 var(--accent); text-decoration: none; font: 700 12px var(--sans, Arial, sans-serif); letter-spacing: .08em; transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms ease; }
+.pd-btn-ink:hover { transform: translate(-1px,-1px); background: #2b2925; box-shadow: 4px 4px 0 var(--accent); }
+.pd-btn-ink:active { transform: translate(3px,3px); box-shadow: none; }
+.pd-btn-arrow { width: 11px; height: 9px; transition: transform 100ms steps(2); }
+.pd-btn-ink:hover .pd-btn-arrow { transform: translateX(3px); }
+@media (max-width: 700px) {
+  .hero > .pd-hero-art { order: 3; margin: 8px 0 12px; }
+  .hero > .pd-signin-card { order: 4; }
+  .hero > .new-shop-card { order: 5; }
+  .hero > .feature-note { order: 6; }
+  .pd-card-body { padding: 17px 15px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-anim-paper, .pd-anim-led, .pd-anim-steam { animation: none !important; }
+  .pd-btn-ink, .pd-btn-arrow { transition: none !important; }
+}
