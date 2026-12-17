@@ -302,3 +302,19 @@ h1, h2, h3 { color: var(--text); font-weight: 700 !important; letter-spacing: -.
   .pd-global-nav .pd-nav-cta { min-height: 36px; padding: 6px 11px; font-size: 12px; }
   .pd-card-body { padding: 4px 16px 16px !important; }
 }
+
+
+/* Override older, more-specific pixel utility font declarations on controls. */
+.landing .new-shop-card .button,
+.landing .shopkeeper-signin,
+.register-submit,
+.shop-actions .button,
+.job-actions button,
+.composer-bottom .button,
+.payment-box .button,
+.pd-btn-ink,
+.login-card button,
+.payment-setup button {
+  font-family: 'Inter', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
