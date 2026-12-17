@@ -735,3 +735,70 @@ body .registration-back { border-radius: var(--g-radius-md) !important; box-shad
   body, body::after { background: white !important; color: black !important; }
   .button, button, .pd-btn-ink { box-shadow: none !important; }
 }
+
+/* Customer upload: keep print-mode and Copies controls inside the card on narrow screens. */
+.customer-page, .customer-content, .composer, .settings-row, .setting-block,
+.setting-block .segmented, .setting-block .counter {
+  min-width: 0;
+  max-width: 100%;
+}
+.customer-content, .composer, .settings-row { width: 100%; }
+@media (max-width: 520px) {
+  .settings-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px 10px;
+  }
+  .settings-row .setting-block {
+    min-width: 0;
+    width: 100%;
+  }
+  .settings-row .copies-block {
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
+  }
+  .settings-row .segmented {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    gap: 3px;
+  }
+  .settings-row .segment {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 4px !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+  .settings-row .copies-block .counter {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .settings-row .copies-block .counter button {
+    flex: 0 1 40px;
+    min-width: 0;
+    max-width: 40px;
+    padding: 0 !important;
+  }
+}
+@media (max-width: 280px) {
+  .settings-row { grid-template-columns: minmax(0, 1fr); }
+  .settings-row .copies-block { grid-column: auto; }
+  .settings-row .segmented { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .settings-row .segment { width: 100%; white-space: normal; overflow-wrap: normal; }
+  .settings-row .copies-block .counter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 4px;
+  }
+  .settings-row .copies-block .counter button { width: 100%; max-width: none; }
+}
