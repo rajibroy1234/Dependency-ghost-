@@ -16,7 +16,6 @@ pd-printer-scene {
   perspective-origin: 50% 44%;
   isolation: isolate;
   pointer-events: auto;
-  contain: layout paint;
 }
 pd-printer-scene[variant="hero"] { height: 276px; margin-block: 4px 14px; }
 pd-printer-scene[variant="login"],
@@ -271,3 +270,88 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
   .pd3d-stage, .pd3d-model, .pd3d-paper, .pd3d-slip, .pd3d-cube, .pd3d-stamp, .pd3d-shadow, .pd3d-slot::after, .pd3d-led { animation: none !important; transition: none !important; }
   .pd3d-stage { transform: none !important; }
 }
+
+
+/* Distinct motion language per surface: landing, auth, setup, queue, upload, ticket. */
+pd-printer-scene[variant="hero"] .pd3d-model { animation: pd3dHeroModel 5.6s ease-in-out infinite; }
+pd-printer-scene[variant="hero"] .pd3d-paper { animation: pd3dHeroPaper 3.1s cubic-bezier(.5,0,.35,1) infinite; }
+pd-printer-scene[variant="hero"] .pd3d-slip { animation: pd3dHeroSlip 4.3s ease-in-out infinite; }
+pd-printer-scene[variant="hero"] .pd3d-cube { animation: pd3dHeroCube 6.1s steps(10,end) infinite; }
+pd-printer-scene[variant="hero"] .pd3d-stamp { animation: pd3dHeroStamp 1.9s steps(2,end) infinite; }
+pd-printer-scene[variant="hero"] .pd3d-shadow { animation: pd3dHeroShadow 5.6s ease-in-out infinite; }
+
+pd-printer-scene[variant="login"] .pd3d-model { animation: pd3dLoginModel 7.2s ease-in-out infinite; }
+pd-printer-scene[variant="login"] .pd3d-paper { animation: pd3dLoginPaper 8s ease-in-out infinite; }
+pd-printer-scene[variant="login"] .pd3d-slip { animation: pd3dLoginSlip 6.5s ease-in-out infinite; }
+pd-printer-scene[variant="login"] .pd3d-cube { animation: none; }
+pd-printer-scene[variant="login"] .pd3d-stamp { animation: pd3dLoginStamp 3.8s ease-in-out infinite; }
+pd-printer-scene[variant="login"] .pd3d-shadow { animation: pd3dLoginShadow 7.2s ease-in-out infinite; }
+
+pd-printer-scene[variant="register"] .pd3d-model { animation: pd3dRegisterModel 3.8s cubic-bezier(.22,.7,.3,1) infinite; }
+pd-printer-scene[variant="register"] .pd3d-paper { animation: pd3dRegisterPaper 3.8s cubic-bezier(.2,.8,.2,1) infinite; }
+pd-printer-scene[variant="register"] .pd3d-slip { animation: pd3dRegisterSlip 3.2s ease-in-out infinite; }
+pd-printer-scene[variant="register"] .pd3d-cube { animation: pd3dRegisterCube 4.4s steps(5,end) infinite; }
+pd-printer-scene[variant="register"] .pd3d-stamp { animation: pd3dRegisterStamp 2.2s steps(2,end) infinite; }
+pd-printer-scene[variant="register"] .pd3d-shadow { animation: pd3dRegisterShadow 3.8s ease-in-out infinite; }
+
+pd-printer-scene[variant="queue"] .pd3d-model { animation: pd3dQueueModel 5.2s ease-in-out infinite; }
+pd-printer-scene[variant="queue"] .pd3d-paper { animation: pd3dQueuePaper 3.6s steps(6,end) infinite; }
+pd-printer-scene[variant="queue"] .pd3d-slip { animation: pd3dQueueSlip 2.1s cubic-bezier(.3,.8,.4,1) infinite; }
+pd-printer-scene[variant="queue"] .pd3d-cube { animation: pd3dQueueCube 4.9s steps(8,end) infinite; }
+pd-printer-scene[variant="queue"] .pd3d-stamp { animation: pd3dQueueStamp 1.4s steps(2,end) infinite; }
+pd-printer-scene[variant="queue"] .pd3d-shadow { animation: pd3dQueueShadow 5.2s ease-in-out infinite; }
+
+pd-printer-scene[variant="upload"] .pd3d-model { animation: pd3dUploadModel 1.6s steps(2,end) infinite; }
+pd-printer-scene[variant="upload"] .pd3d-paper { animation: pd3dUploadPaper 2.7s cubic-bezier(.4,0,.25,1) infinite; }
+pd-printer-scene[variant="upload"] .pd3d-slip { animation: pd3dUploadSlip 2.7s ease-in-out infinite; }
+pd-printer-scene[variant="upload"] .pd3d-cube { animation: pd3dUploadCube 3.2s steps(4,end) infinite; }
+pd-printer-scene[variant="upload"] .pd3d-stamp { animation: pd3dUploadStamp 1.6s steps(2,end) infinite; }
+pd-printer-scene[variant="upload"] .pd3d-shadow { animation: pd3dUploadShadow 1.6s steps(2,end) infinite; }
+
+pd-printer-scene[variant="ticket"] .pd3d-model { animation: pd3dTicketModel 5.8s ease-in-out infinite; }
+pd-printer-scene[variant="ticket"] .pd3d-paper { animation: pd3dTicketPaper 4.6s cubic-bezier(.35,.05,.25,1) infinite; }
+pd-printer-scene[variant="ticket"] .pd3d-slip { animation: pd3dTicketSlip 3.7s steps(4,end) infinite; }
+pd-printer-scene[variant="ticket"] .pd3d-cube { animation: pd3dTicketCube 5.4s ease-in-out infinite; }
+pd-printer-scene[variant="ticket"] .pd3d-stamp { animation: pd3dTicketStamp 2.8s cubic-bezier(.2,.8,.2,1) infinite; }
+pd-printer-scene[variant="ticket"] .pd3d-shadow { animation: pd3dTicketShadow 5.8s ease-in-out infinite; }
+
+@keyframes pd3dHeroModel { 0%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) translateY(0) scale(var(--pd3d-scale,1)); } 50% { transform:translate(-50%,-50%) rotateX(-8deg) rotateY(-19deg) translateY(-8px) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dHeroPaper { 0%,14% { transform:translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); } 56% { transform:translateX(-50%) translateZ(66px) translateY(-14px) rotateX(-5deg); } 82%,100% { transform:translateX(-50%) translateZ(48px) translateY(4px) rotateX(-8deg); } }
+@keyframes pd3dHeroSlip { 0%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 50% { transform:translate3d(-6px,-9px,68px) rotateY(-8deg) rotateZ(-3deg); } }
+@keyframes pd3dHeroCube { 0%,100% { transform:translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); } 50% { transform:translate3d(8px,-10px,84px) rotateX(100deg) rotateY(210deg); } }
+@keyframes pd3dHeroStamp { 0%,100% { opacity:.55; transform:translate3d(0,0,84px) scale(.9); } 50% { opacity:1; transform:translate3d(0,-5px,84px) scale(1.18); } }
+@keyframes pd3dHeroShadow { 0%,100% { opacity:.62; transform:translateX(-50%) rotateX(68deg) scaleX(1); } 50% { opacity:.34; transform:translateX(-50%) rotateX(68deg) scaleX(.78); } }
+
+@keyframes pd3dLoginModel { 0%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) scale(var(--pd3d-scale,1)); } 50% { transform:translate(-50%,-50%) rotateX(-10deg) rotateY(-23deg) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dLoginPaper { 0%,100% { transform:translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); } 50% { transform:translateX(-50%) translateZ(56px) translateY(-3px) rotateX(-7deg); } }
+@keyframes pd3dLoginSlip { 0%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 50% { transform:translate3d(0,-2px,56px) rotateY(-20deg) rotateZ(5deg); } }
+@keyframes pd3dLoginStamp { 0%,72%,100% { opacity:.58; transform:translate3d(0,0,84px) scale(.94); } 78%,88% { opacity:1; transform:translate3d(0,-2px,84px) scale(1.05); } }
+@keyframes pd3dLoginShadow { 0%,100% { opacity:.56; transform:translateX(-50%) rotateX(68deg) scaleX(1); } 50% { opacity:.48; transform:translateX(-50%) rotateX(68deg) scaleX(.93); } }
+
+@keyframes pd3dRegisterModel { 0%,12% { transform:translate(-50%,-46%) rotateX(-7deg) rotateY(-34deg) scale(var(--pd3d-scale,1)); } 48% { transform:translate(-50%,-52%) rotateX(-14deg) rotateY(-20deg) scale(var(--pd3d-scale,1)); } 68%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dRegisterPaper { 0%,12% { transform:translateX(-50%) translateZ(40px) translateY(18px) rotateX(5deg); opacity:.45; } 52% { transform:translateX(-50%) translateZ(66px) translateY(-9px) rotateX(-11deg); opacity:1; } 72%,100% { transform:translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); opacity:1; } }
+@keyframes pd3dRegisterSlip { 0%,16% { transform:translate3d(9px,5px,42px) rotateY(-36deg) rotateZ(15deg); } 58%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } }
+@keyframes pd3dRegisterCube { 0%,25% { transform:translate3d(-5px,8px,54px) rotateX(0) rotateY(0); opacity:.45; } 58% { transform:translate3d(3px,-7px,82px) rotateX(100deg) rotateY(190deg); opacity:1; } 76%,100% { transform:translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); opacity:1; } }
+@keyframes pd3dRegisterStamp { 0%,55%,100% { opacity:.35; transform:translate3d(0,2px,84px) scale(.78); } 65%,78% { opacity:1; transform:translate3d(0,-4px,84px) scale(1.22); } }
+@keyframes pd3dRegisterShadow { 0%,12% { opacity:.35; transform:translateX(-50%) rotateX(68deg) scaleX(.76); } 52%,100% { opacity:.65; transform:translateX(-50%) rotateX(68deg) scaleX(1); } }
+
+@keyframes pd3dQueueModel { 0%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) translateX(0) scale(var(--pd3d-scale,1)); } 35% { transform:translate(-50%,-50%) rotateX(-10deg) rotateY(-31deg) translateX(-3px) scale(var(--pd3d-scale,1)); } 70% { transform:translate(-50%,-50%) rotateX(-14deg) rotateY(-20deg) translateX(3px) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dQueuePaper { 0%,20% { transform:translateX(-50%) translateZ(48px) translateY(7px) rotateX(-4deg); } 50% { transform:translateX(-50%) translateZ(66px) translateY(-14px) rotateX(-12deg); } 78%,100% { transform:translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); } }
+@keyframes pd3dQueueSlip { 0%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 35% { transform:translate3d(0,-5px,62px) rotateY(-16deg) rotateZ(2deg); } 60% { transform:translate3d(0,1px,54px) rotateY(-28deg) rotateZ(11deg); } }
+@keyframes pd3dQueueCube { 0%,100% { transform:translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); } 50% { transform:translate3d(3px,-13px,74px) rotateX(180deg) rotateY(220deg); } }
+@keyframes pd3dQueueStamp { 0%,100% { opacity:.45; transform:translate3d(0,0,84px) scale(.85); } 50% { opacity:1; transform:translate3d(0,-4px,84px) scale(1.28); } }
+@keyframes pd3dQueueShadow { 0%,100% { opacity:.52; transform:translateX(-50%) rotateX(68deg) scaleX(.9); } 50% { opacity:.62; transform:translateX(-50%) rotateX(68deg) scaleX(1.05); } }
+
+@keyframes pd3dUploadModel { 0%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) translateX(0) scale(var(--pd3d-scale,1)); } 25%,75% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) translateX(1px) scale(var(--pd3d-scale,1)); } 50% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) translateX(-1px) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dUploadPaper { 0%,10% { transform:translateX(-50%) translateZ(58px) translateY(-5px) rotateX(-5deg); } 52% { transform:translateX(-50%) translateZ(42px) translateY(13px) rotateX(-12deg); } 72%,100% { transform:translateX(-50%) translateZ(48px) translateY(5px) rotateX(-8deg); } }
+@keyframes pd3dUploadSlip { 0%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 46% { transform:translate3d(-9px,5px,52px) rotateY(-34deg) rotateZ(16deg); } 70% { transform:translate3d(-3px,2px,56px) rotateY(-18deg) rotateZ(2deg); } }
+@keyframes pd3dUploadCube { 0%,100% { transform:translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); } 50% { transform:translate3d(12px,0,74px) rotateX(22deg) rotateY(212deg); } }
+@keyframes pd3dUploadStamp { 0%,100% { opacity:.38; transform:translate3d(0,1px,84px) scale(.82); } 50% { opacity:1; transform:translate3d(0,-3px,84px) scale(1.2); } }
+@keyframes pd3dUploadShadow { 0%,100% { opacity:.58; transform:translateX(-50%) rotateX(68deg) scaleX(1); } 50% { opacity:.42; transform:translateX(-50%) rotateX(68deg) scaleX(.96); } }
+
+@keyframes pd3dTicketModel { 0%,100% { transform:translate(-50%,-50%) rotateX(-12deg) rotateY(-26deg) scale(var(--pd3d-scale,1)); } 18% { transform:translate(-50%,-47%) rotateX(-8deg) rotateY(-28deg) scale(var(--pd3d-scale,1)); } 28% { transform:translate(-50%,-50%) rotateX(-13deg) rotateY(-24deg) scale(var(--pd3d-scale,1)); } }
+@keyframes pd3dTicketPaper { 0%,18% { transform:translateX(-50%) translateZ(42px) translateY(10px) rotateX(-2deg); opacity:.65; } 48% { transform:translateX(-50%) translateZ(68px) translateY(-15px) rotateX(-12deg); opacity:1; } 72%,100% { transform:translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); opacity:1; } }
+@keyframes pd3dTicketSlip { 0%,100% { transform:translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 25% { transform:translate3d(0,-4px,58px) rotateY(-21deg) rotateZ(5deg); } 50% { transform:translate3d(0,1px,54px) rotateY(-25deg) rotateZ(9deg); } }
+@keyframes pd3dTicketCube { 0%,100% { transform:translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); } 50% { transform:translate3d(0,-4px,74px) rotateX(48deg) rotateY(70deg); } }
+@keyframes pd3dTicketStamp { 0%,70%,100% { opacity:.4; transform:translate3d(0,0,84px) scale(.8); } 78%,90% { opacity:1; transform:translate3d(0,-4px,84px) scale(1.24); } }
+@keyframes pd3dTicketShadow { 0%,100% { opacity:.58; transform:translateX(-50%) rotateX(68deg) scaleX(1); } 25% { opacity:.48; transform:translateX(-50%) rotateX(68deg) scaleX(.94); } }

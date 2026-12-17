@@ -37,6 +37,7 @@
       };
       this.addEventListener('pointermove', event => {
         if (reduceMotion.matches) return;
+        if (event.pointerType === 'touch') return;
         const bounds = this.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
         const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
