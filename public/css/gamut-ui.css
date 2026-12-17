@@ -318,3 +318,171 @@ h1, h2, h3 { color: var(--text); font-weight: 700 !important; letter-spacing: -.
   font-family: 'Inter', system-ui, sans-serif !important;
   letter-spacing: 0 !important;
 }
+
+/* PrintDrop product finish: calmer surfaces, stronger hierarchy, and one coherent Gamut rhythm. */
+:root {
+  --bg: #f7f7fb;
+  --surface: #ffffff;
+  --recess: #f1efff;
+  --line: #deddea;
+  --text: #19162b;
+  --muted: #69677a;
+  --accent: #5533e8;
+  --accent-strong: #4323c7;
+  --accent-soft: #efedff;
+  --green: #147d4c;
+  --red: #b4233a;
+  --shadow: 0 2px 8px rgba(29, 24, 61, .06);
+  --shadow-raised: 0 14px 40px rgba(29, 24, 61, .10);
+}
+body.dark {
+  --bg: #11111b;
+  --surface: #1b1a29;
+  --recess: #252238;
+  --line: #39364d;
+  --text: #f5f3ff;
+  --muted: #b5b1c8;
+  --accent: #a592ff;
+  --accent-strong: #c0b4ff;
+  --accent-soft: #292441;
+  --green: #75d7a7;
+  --red: #ff8395;
+  --shadow: 0 2px 8px rgba(0, 0, 0, .2);
+  --shadow-raised: 0 14px 40px rgba(0, 0, 0, .32);
+}
+body { background-color: var(--bg) !important; }
+.brand-mark { border-radius: 9px !important; box-shadow: 0 2px 6px rgba(29,24,61,.16) !important; }
+.button, button, .pd-btn-ink { font-weight: 650 !important; letter-spacing: 0 !important; text-transform: none !important; }
+.button.primary, button.primary, .pd-btn-ink { min-height: 46px; border-radius: 9px !important; }
+.button.outline, button.outline { background: var(--surface); }
+.button:focus-visible, button:focus-visible, a:focus-visible { outline-offset: 3px !important; }
+
+/* Landing: editorial two-column welcome and clearer conversion cards. */
+.landing-home { max-width: 1240px; padding-inline: clamp(24px, 5vw, 64px); }
+.pd-global-header { min-height: 72px; padding: 10px 0 15px; border-bottom-color: color-mix(in srgb, var(--line) 74%, transparent); }
+.pd-global-header .brand { font-size: 16px !important; }
+.pd-global-nav .pd-nav-cta { min-height: 42px; padding-inline: 18px; border-radius: 9px; box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 20%, transparent); }
+.landing-home > .hero { max-width: 1120px; grid-template-columns: minmax(0, 1.08fr) minmax(390px, .92fr); column-gap: clamp(38px, 6vw, 78px); row-gap: 18px; margin: clamp(48px, 7vw, 88px) auto 62px; }
+.landing-home > .hero > .eyebrow { color: var(--accent-strong); font-size: 11px; letter-spacing: .12em; }
+.landing-home > .hero > .eyebrow .live-dot { border-radius: 50% !important; animation: none !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 12%, transparent); }
+.landing-home > .hero > h1 { max-width: 580px; font-size: clamp(46px, 5vw, 62px) !important; line-height: 1.04 !important; letter-spacing: -.06em !important; }
+.landing-home > .hero > .lead { max-width: 470px; font-size: 17px !important; line-height: 1.65 !important; }
+.pd-signin-card { border-radius: 16px !important; background: var(--surface) !important; box-shadow: var(--shadow-raised) !important; }
+.pd-card-bar { min-height: 48px; padding-inline: 21px; color: var(--accent-strong); }
+.pd-card-body { padding: 8px 24px 25px !important; }
+.pd-card-title { font-size: 22px !important; letter-spacing: -.035em !important; }
+.pd-card-desc { font-size: 14px !important; line-height: 1.65 !important; }
+.pd-chip { border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--recess) !important; font-size: 10px !important; }
+.pd-chip i { border-radius: 50%; }
+.new-shop-card.pd-signin-card { margin-top: 6px; }
+.feature-note span { border: 1px solid var(--line) !important; border-radius: 7px !important; background: var(--surface) !important; color: var(--muted); }
+.landing-home footer { max-width: 850px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+/* Registration and shopkeeper sign-in: compact, legible form surfaces. */
+.registration-top { background: color-mix(in srgb, var(--surface) 92%, transparent) !important; backdrop-filter: blur(12px); }
+.registration-hero { width: min(100%, 640px); margin-top: clamp(38px, 6vw, 68px); }
+.registration-hero > h1 { font-size: clamp(38px, 5.4vw, 54px) !important; line-height: 1.06 !important; }
+.register-card, .login-card { border: 1px solid var(--line) !important; border-radius: 16px !important; background: var(--surface) !important; box-shadow: var(--shadow-raised) !important; }
+.register-heading .caption, .login-card .eyebrow { color: var(--accent-strong); }
+.register-field input, .login-card input { min-height: 46px !important; border-radius: 8px !important; background: var(--bg) !important; }
+.register-security { border: 1px solid var(--line); border-radius: 8px !important; background: var(--recess); }
+.optional-upi { border-color: var(--line); border-radius: 9px !important; background: var(--bg); }
+.optional-upi > summary { font-family: var(--sans, Arial, sans-serif) !important; font-size: 12px !important; letter-spacing: 0 !important; }
+.login-wrap { background: radial-gradient(ellipse at 50% 36%, color-mix(in srgb, var(--accent-soft) 75%, transparent), transparent 55%); }
+.login-card { width: min(100%, 450px); }
+
+/* Customer upload: white composer, clear settings groups, and reassuring receipt state. */
+.customer-page { max-width: 1000px; }
+.customer-content { max-width: 660px; margin-top: clamp(42px, 7vw, 76px); }
+.customer-content > .eyebrow { color: var(--accent-strong); }
+.customer-content h1 { font-size: clamp(38px, 6vw, 58px) !important; line-height: 1.08 !important; letter-spacing: -.055em !important; }
+.privacy.centered { width: max-content; max-width: 100%; margin-inline: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.composer, .status-card { border: 1px solid var(--line) !important; border-radius: 16px !important; background: var(--surface) !important; box-shadow: var(--shadow-raised) !important; }
+.drop-zone { min-height: 188px; border: 1.5px dashed color-mix(in srgb, var(--accent) 38%, var(--line)) !important; border-radius: 12px !important; background: color-mix(in srgb, var(--accent-soft) 38%, var(--surface)); }
+.drop-zone:hover, .drop-zone.drag { border-color: var(--accent) !important; background: var(--accent-soft); }
+.upload-icon { border: 0; border-radius: 12px !important; background: var(--accent-soft); color: var(--accent-strong); }
+.settings-row { border-bottom-color: var(--line); }
+.setting-block .caption { letter-spacing: .09em; }
+.segmented { border-color: var(--line); background: var(--recess); }
+.segment.active { color: var(--accent-strong); }
+.price-pill { border-radius: 9px !important; font-weight: 700; }
+.queue-position { border-radius: 10px !important; background: var(--recess); }
+.payment-box { border-radius: 12px !important; background: var(--bg); }
+
+/* Dashboard: calm application shell, clear queue scanability, comfortable settings. */
+.admin-body { background: var(--bg) !important; }
+.admin-top { position: sticky; top: 0; z-index: 30; border-bottom-color: var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent) !important; backdrop-filter: blur(12px); }
+.dashboard { max-width: 1600px; margin: 0 auto; grid-template-columns: 300px minmax(0, 1fr); }
+.sidebar { background: color-mix(in srgb, var(--surface) 65%, var(--bg)); }
+.shop-identity { padding: 2px 1px 14px; border-bottom: 1px solid var(--line); }
+.sidebar h2 { font-size: 22px !important; line-height: 1.25 !important; }
+.counter-ram { max-width: none; }
+.shop-actions { gap: 8px; }
+.shop-actions .button { border-radius: 7px !important; font-size: 10px !important; }
+.shop-settings { border: 0; border-radius: 0 !important; background: transparent; box-shadow: none !important; }
+.shop-settings > summary { color: var(--muted); font: 700 11px var(--sans, Arial, sans-serif) !important; letter-spacing: .08em; text-transform: uppercase; }
+.settings-grid { gap: 12px; }
+.sidebar-box { border: 1px solid var(--line) !important; border-radius: 11px !important; background: var(--surface) !important; box-shadow: var(--shadow) !important; }
+.side-heading { color: var(--accent-strong); }
+.queue-main { max-width: 1280px; padding-top: clamp(42px, 6vw, 76px); }
+.queue-header h1 { font-size: clamp(38px, 4.3vw, 50px) !important; line-height: 1.05 !important; }
+.queue-count { border: 1px solid var(--line) !important; border-radius: 13px !important; background: var(--surface); box-shadow: var(--shadow); }
+.queue-count strong { color: var(--accent-strong); }
+.queue-list { gap: 10px; }
+.job-card { border: 1px solid var(--line) !important; border-radius: 12px !important; background: var(--surface) !important; box-shadow: var(--shadow) !important; }
+.job-card:hover { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)) !important; box-shadow: var(--shadow-raised) !important; }
+.job-token { color: var(--accent-strong); font-weight: 600 !important; }
+.job-meta .pill { border-radius: 5px !important; background: var(--recess); color: var(--muted); }
+.payment-reported { background: #fff1da !important; color: #704715 !important; }
+body.dark .payment-reported { background: #46371f !important; color: #f6d89a !important; }
+#empty-state { border: 1px dashed var(--line) !important; border-radius: 13px !important; background: var(--surface); }
+#empty-state h2 { font-size: 21px !important; }
+.ui-toast { border: 1px solid var(--line); border-radius: 9px; background: var(--text); color: var(--bg); box-shadow: var(--shadow-raised); font-family: var(--sans, Arial, sans-serif); }
+
+@media (max-width: 960px) {
+  .landing-home > .hero { grid-template-columns: minmax(0, 1fr); gap: 17px; margin-block: 42px; }
+  .landing-home > .hero > .eyebrow,
+  .landing-home > .hero > h1,
+  .landing-home > .hero > .lead,
+  .landing-home > .hero > .pd-signin-card:not(.new-shop-card),
+  .landing-home > .hero > .new-shop-card,
+  .landing-home > .hero > .feature-note { grid-column: 1; grid-row: auto; }
+  .landing-home > .hero > h1 { max-width: 720px; font-size: clamp(44px, 8vw, 62px) !important; }
+  .landing-home > .hero > .lead { max-width: 620px; }
+  .landing-home > .hero > .pd-signin-card:not(.new-shop-card) { align-self: stretch; }
+  .new-shop-card.pd-signin-card { margin-top: 0; }
+  .feature-note { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .landing-home { padding-inline: 18px; }
+  .pd-global-header { min-height: 60px; }
+  .landing-home > .hero { margin-block: 30px 38px; }
+  .landing-home > .hero > h1 { font-size: clamp(40px, 10vw, 54px) !important; }
+  .landing-home > .hero > .lead { font-size: 15px !important; }
+  .pd-card-body { padding: 8px 18px 19px !important; }
+  .registration-hero { margin-top: 28px; }
+  .registration-hero > h1 { font-size: clamp(36px, 9vw, 46px) !important; }
+  .customer-content { margin-top: 38px; }
+  .customer-content h1 { font-size: clamp(36px, 9vw, 48px) !important; }
+  .dashboard { max-width: none; }
+  .sidebar { background: var(--bg); }
+  .shop-settings { border: 1px solid var(--line) !important; border-radius: 11px !important; background: var(--surface); box-shadow: var(--shadow) !important; }
+  .shop-settings > summary { min-height: 46px; padding: 13px 14px; }
+  .settings-grid { padding: 8px 13px 13px; }
+  .queue-main { padding-top: 28px; }
+  .queue-header h1 { font-size: 36px !important; }
+  .job-card { grid-template-columns: 46px minmax(0, 1fr); }
+  .job-token { font-size: 22px; }
+}
+@media (max-width: 390px) {
+  .landing-home { padding-inline: 14px; }
+  .pd-global-header .brand { font-size: 14px !important; }
+  .pd-card-body { padding-inline: 14px !important; }
+  .queue-main { padding-inline: 12px; }
+  .job-card { grid-template-columns: 40px minmax(0, 1fr); }
+  .job-actions button { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none !important; }
+  .shop-card, .login-card, .composer, .status-card, .job-card, .register-card, .pd-signin-card { transition: none !important; }
+}
