@@ -1,0 +1,273 @@
+/* PrintDrop 3D paper workshop — CSS geometry, no model or WebGL downloads. */
+pd-printer-scene {
+  --pd3d-ink: var(--text, #1c1b18);
+  --pd3d-surface: var(--surface, #fffdf9);
+  --pd3d-recess: var(--recess, #efeae0);
+  --pd3d-accent: var(--accent, #c46b4f);
+  --pd3d-green: var(--green, #5ea86e);
+  --pd3d-line: var(--line, #cfc7b8);
+  position: relative;
+  display: block;
+  width: min(100%, 430px);
+  height: 250px;
+  margin-inline: auto;
+  overflow: visible;
+  perspective: 950px;
+  perspective-origin: 50% 44%;
+  isolation: isolate;
+  pointer-events: auto;
+  contain: layout paint;
+}
+pd-printer-scene[variant="hero"] { height: 276px; margin-block: 4px 14px; }
+pd-printer-scene[variant="login"],
+pd-printer-scene[variant="register"] { width: min(100%, 300px); height: 166px; }
+pd-printer-scene[variant="queue"] { width: min(100%, 340px); height: 190px; }
+pd-printer-scene[variant="upload"],
+pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
+.pd3d-stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pd3d-rx, 0deg)) rotateY(var(--pd3d-ry, 0deg));
+  transition: transform 360ms cubic-bezier(.2,.8,.2,1);
+}
+.pd3d-aura {
+  position: absolute;
+  inset: 13% 12%;
+  border: 1px solid color-mix(in srgb, var(--pd3d-accent) 20%, transparent);
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--pd3d-accent) 12%, transparent), transparent 68%);
+  transform: rotateX(56deg) translateZ(-26px);
+}
+.pd3d-grid {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 82%;
+  height: 55%;
+  opacity: .42;
+  background-image: linear-gradient(color-mix(in srgb, var(--pd3d-line) 44%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--pd3d-line) 44%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+  transform: translateX(-50%) rotateX(68deg) translateZ(-18px);
+  mask-image: linear-gradient(transparent, #000 24%, #000 75%, transparent);
+}
+.pd3d-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  width: 60%;
+  height: 24px;
+  background: color-mix(in srgb, var(--pd3d-ink) 23%, transparent);
+  filter: blur(11px);
+  transform: translateX(-50%) rotateX(68deg) translateZ(-4px);
+  animation: pd3dShadow 4.8s ease-in-out infinite;
+}
+.pd3d-model {
+  position: absolute;
+  z-index: 2;
+  top: 49%;
+  left: 50%;
+  width: 176px;
+  height: 108px;
+  transform-style: preserve-3d;
+  transform: translate(-50%, -50%) rotateX(-12deg) rotateY(-26deg) scale(var(--pd3d-scale, 1));
+  animation: pd3dFloat 4.8s ease-in-out infinite;
+}
+.pd3d-face {
+  position: absolute;
+  display: block;
+  border: 2px solid var(--pd3d-ink);
+  backface-visibility: hidden;
+}
+.pd3d-front {
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--pd3d-ink) 84%, #5a554b), var(--pd3d-ink) 64%);
+  box-shadow: inset 4px 4px 0 color-mix(in srgb, var(--pd3d-surface) 13%, transparent), inset -5px -5px 0 #0003;
+  transform: translateZ(48px);
+}
+.pd3d-side {
+  top: 0;
+  left: 40px;
+  width: 96px;
+  height: 108px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pd3d-ink) 74%, var(--pd3d-accent)), var(--pd3d-ink));
+  transform: rotateY(90deg) translateZ(88px);
+}
+.pd3d-back {
+  inset: 0;
+  background: var(--pd3d-ink);
+  transform: rotateY(180deg) translateZ(48px);
+}
+.pd3d-left {
+  top: 0;
+  left: 40px;
+  width: 96px;
+  height: 108px;
+  background: var(--pd3d-ink);
+  transform: rotateY(-90deg) translateZ(88px);
+}
+.pd3d-top {
+  top: 6px;
+  left: 0;
+  width: 176px;
+  height: 96px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--pd3d-surface) 14%, #4b4841), var(--pd3d-ink));
+  transform: rotateX(90deg) translateZ(54px);
+}
+.pd3d-bottom {
+  top: 6px;
+  left: 0;
+  width: 176px;
+  height: 96px;
+  background: var(--pd3d-ink);
+  transform: rotateX(-90deg) translateZ(54px);
+}
+.pd3d-name {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  color: color-mix(in srgb, var(--pd3d-surface) 88%, var(--pd3d-accent));
+  font: 700 7px/1 var(--mono, monospace);
+  letter-spacing: .18em;
+}
+.pd3d-screen {
+  position: absolute;
+  top: 25px;
+  left: 14px;
+  display: grid;
+  width: 58px;
+  height: 31px;
+  place-content: center;
+  gap: 4px;
+  border: 2px solid color-mix(in srgb, var(--pd3d-ink) 82%, #000);
+  background: var(--pd3d-surface);
+  box-shadow: inset 2px 2px 0 var(--pd3d-line), 2px 2px 0 #0005;
+}
+.pd3d-screen b { color: var(--pd3d-ink); font: 700 7px/1 var(--mono, monospace); letter-spacing: .08em; }
+.pd3d-screen i { display: block; width: 30px; height: 2px; background: var(--pd3d-accent); }
+.pd3d-slot {
+  position: absolute;
+  top: 70px;
+  left: 12px;
+  width: 117px;
+  height: 7px;
+  border: 2px solid #080807;
+  background: #070706;
+  box-shadow: inset 0 2px 0 #000, 0 2px 0 color-mix(in srgb, var(--pd3d-surface) 14%, transparent);
+}
+.pd3d-slot::after {
+  position: absolute;
+  top: 2px;
+  left: 46%;
+  width: 8px;
+  height: 2px;
+  content: "";
+  background: var(--pd3d-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--pd3d-accent) 88%, transparent);
+  animation: pd3dLed 1.2s steps(2, end) infinite;
+}
+.pd3d-led {
+  position: absolute;
+  top: 29px;
+  right: 13px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--pd3d-ink);
+  background: var(--pd3d-green);
+  box-shadow: 2px 2px 0 #0005;
+  animation: pd3dLed 1.6s steps(2, end) infinite;
+}
+.pd3d-tray {
+  position: absolute;
+  left: 37px;
+  bottom: -10px;
+  width: 94px;
+  height: 13px;
+  border: 2px solid var(--pd3d-ink);
+  background: var(--pd3d-accent);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--pd3d-ink) 20%, transparent);
+  transform: translateZ(50px) rotateX(8deg);
+}
+.pd3d-paper {
+  position: absolute;
+  z-index: 1;
+  top: 8%;
+  left: 50%;
+  width: 64px;
+  height: 82px;
+  padding: 13px 9px;
+  border: 2px solid var(--pd3d-ink);
+  background: linear-gradient(135deg, var(--pd3d-surface), var(--pd3d-recess));
+  box-shadow: 4px 5px 0 color-mix(in srgb, var(--pd3d-ink) 20%, transparent);
+  transform: translateX(-50%) translateZ(54px) rotateX(-8deg);
+  animation: pd3dFeed 3.4s steps(8, end) infinite;
+}
+.pd3d-paper i { display: block; width: 100%; height: 3px; margin-bottom: 6px; background: color-mix(in srgb, var(--pd3d-ink) 18%, transparent); }
+.pd3d-paper i:nth-child(2) { width: 74%; background: color-mix(in srgb, var(--pd3d-accent) 74%, var(--pd3d-surface)); }
+.pd3d-paper i:nth-child(3) { width: 88%; }
+.pd3d-paper i:nth-child(4) { width: 57%; }
+.pd3d-slip {
+  position: absolute;
+  z-index: 3;
+  top: 30%;
+  right: 13%;
+  width: 28px;
+  height: 37px;
+  border: 2px solid var(--pd3d-ink);
+  background: var(--pd3d-surface);
+  box-shadow: 3px 3px 0 var(--pd3d-accent);
+  transform: translateZ(54px) rotateY(-24deg) rotateZ(8deg);
+  animation: pd3dSlip 4s ease-in-out infinite;
+}
+.pd3d-slip::before,
+.pd3d-slip::after { position: absolute; left: 5px; right: 5px; height: 2px; content: ""; background: var(--pd3d-line); }
+.pd3d-slip::before { top: 9px; box-shadow: 0 6px 0 var(--pd3d-line); }
+.pd3d-slip::after { top: 21px; right: 10px; background: var(--pd3d-accent); }
+.pd3d-cube {
+  position: absolute;
+  z-index: 4;
+  top: 22%;
+  left: 15%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--pd3d-ink);
+  background: var(--pd3d-accent);
+  box-shadow: 3px 3px 0 var(--pd3d-ink);
+  transform: translateZ(70px) rotateX(22deg) rotateY(32deg);
+  animation: pd3dCube 5.5s steps(12, end) infinite;
+}
+.pd3d-stamp {
+  position: absolute;
+  z-index: 4;
+  right: 19%;
+  bottom: 21%;
+  width: 8px;
+  height: 8px;
+  background: var(--pd3d-green);
+  box-shadow: 10px -5px 0 var(--pd3d-accent), -7px -11px 0 var(--pd3d-line);
+  transform: translateZ(84px);
+  animation: pd3dStamp 2.4s steps(2, end) infinite;
+}
+@keyframes pd3dFloat { 0%, 100% { transform: translate(-50%, -50%) rotateX(-12deg) rotateY(-26deg) translateY(0) scale(var(--pd3d-scale, 1)); } 50% { transform: translate(-50%, -50%) rotateX(-8deg) rotateY(-18deg) translateY(-9px) scale(var(--pd3d-scale, 1)); } }
+@keyframes pd3dShadow { 0%, 100% { opacity: .68; transform: translateX(-50%) rotateX(68deg) scaleX(1); } 50% { opacity: .38; transform: translateX(-50%) rotateX(68deg) scaleX(.8); } }
+@keyframes pd3dFeed { 0%, 12% { transform: translateX(-50%) translateZ(54px) translateY(0) rotateX(-8deg); } 50% { transform: translateX(-50%) translateZ(62px) translateY(-17px) rotateX(-8deg); } 78%, 100% { transform: translateX(-50%) translateZ(42px) translateY(6px) rotateX(-8deg); } }
+@keyframes pd3dSlip { 0%, 100% { transform: translate3d(0,0,54px) rotateY(-24deg) rotateZ(8deg); } 50% { transform: translate3d(-7px,-10px,68px) rotateY(-8deg) rotateZ(-4deg); } }
+@keyframes pd3dCube { 0%, 100% { transform: translate3d(0,0,70px) rotateX(22deg) rotateY(32deg); } 50% { transform: translate3d(7px,-11px,86px) rotateX(110deg) rotateY(205deg); } }
+@keyframes pd3dStamp { 0%, 100% { opacity: .65; transform: translate3d(0,0,84px) scale(1); } 50% { opacity: 1; transform: translate3d(0,-5px,84px) scale(1.15); } }
+
+@media (max-width: 700px) {
+  pd-printer-scene[variant="hero"] { height: 216px; margin-block: 0 4px; }
+  pd-printer-scene[variant="login"], pd-printer-scene[variant="register"] { height: 144px; }
+  pd-printer-scene[variant="queue"] { height: 160px; }
+  pd-printer-scene[variant="upload"], pd-printer-scene[variant="ticket"] { height: 145px; }
+  .pd3d-model { --pd3d-scale: .83; }
+}
+@media (max-width: 380px) {
+  pd-printer-scene[variant="hero"] { height: 188px; }
+  pd-printer-scene[variant="queue"] { height: 142px; }
+  .pd3d-model { --pd3d-scale: .72; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd3d-stage, .pd3d-model, .pd3d-paper, .pd3d-slip, .pd3d-cube, .pd3d-stamp, .pd3d-shadow, .pd3d-slot::after, .pd3d-led { animation: none !important; transition: none !important; }
+  .pd3d-stage { transform: none !important; }
+}
