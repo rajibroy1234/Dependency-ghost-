@@ -268,6 +268,19 @@ body.dark {
     linear-gradient(to bottom, color-mix(in srgb, var(--line) 34%, transparent) 1px, transparent 1px) !important;
   background-color: var(--bg) !important;
 }
+/* A gentle warm screen tint across the whole app; it never blocks interaction. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: rgba(255, 213, 142, .105);
+}
+body.dark::after { background: rgba(255, 166, 83, .055); }
+@media print {
+  body::after { display: none !important; }
+}
 .shop-card, .login-card, .composer, .status-card, .sidebar-box,
 .queue-count, .job-card, .payment-box, .register-card,
 .pd-signin-card, .shop-settings, dialog {
