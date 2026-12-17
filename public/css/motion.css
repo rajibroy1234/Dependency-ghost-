@@ -1,13 +1,16 @@
 /* Shared retro-pixel visual language for every PrintDrop page.
    Presentation only: no event handlers, state changes, or new UI behavior. */
 :root {
-  --px-ink: #1c1b18;
-  --px-paper: #fffdf9;
-  --px-subtle: #efeae0;
-  --px-terracotta: #c46b4f;
-  --px-sage: #5ea86e;
-  --px-shadow: #cfc7b8;
+  --px-ink: var(--text, #1c1b18);
+  --px-paper: var(--surface, #fffdf9);
+  --px-subtle: var(--recess, #efeae0);
+  --px-terracotta: var(--accent, #c46b4f);
+  --px-sage: var(--green, #5ea86e);
+  --px-shadow: var(--line, #cfc7b8);
   --px-snap: 80ms;
+  --px-body: color-mix(in srgb, var(--text, #1c1b18) 88%, var(--bg, #fffdf9));
+  --px-highlight: color-mix(in srgb, var(--text, #1c1b18) 72%, var(--surface, #fffdf9));
+  --px-error: var(--red, #c94a3d);
 }
 
 /* Keep the existing warm-paper palette and dark-mode token overrides. */
@@ -99,3 +102,60 @@ button:active,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* One reusable pixel-grid PrintBot; its state is purely presentational. */
+pd-mascot {
+  display: inline-block;
+  line-height: 0;
+  user-select: none;
+  vertical-align: middle;
+  --px-body: color-mix(in srgb, var(--text, #1c1b18) 88%, var(--bg, #fffdf9));
+  --px-highlight: color-mix(in srgb, var(--text, #1c1b18) 72%, var(--surface, #fffdf9));
+  --px-error: var(--red, #c94a3d);
+}
+pd-mascot svg { display: block; image-rendering: pixelated; }
+pd-mascot .m-expr,
+pd-mascot .m-fx { display: none; }
+pd-mascot[state="idle"] .m-rig { animation: pxMascotBob 1.6s steps(2, end) infinite; }
+pd-mascot[state="idle"] .m-expr-idle { display: block; animation: pxMascotEyeOpen 3.6s steps(1, end) infinite; }
+pd-mascot[state="idle"] .m-expr-blink { display: block; animation: pxMascotEyeShut 3.6s steps(1, end) infinite; }
+pd-mascot[state="sleep"] .m-rig { animation: pxMascotBob 2.6s steps(2, end) infinite; }
+pd-mascot[state="sleep"] .m-expr-blink,
+pd-mascot[state="sleep"] .m-fx-zzz { display: block; }
+pd-mascot[state="sleep"] .m-fx-zzz { animation: pxMascotFloat 2s steps(3, end) infinite; }
+pd-mascot[state="sleep"] .m-led { opacity: .4; }
+pd-mascot[state="loading"] .m-expr-load { display: block; animation: pxMascotLook 1s steps(2, end) infinite; }
+pd-mascot[state="loading"] .m-paper { animation: pxMascotFeed .9s steps(3, end) infinite; }
+pd-mascot[state="loading"] .m-led { fill: var(--px-accent); animation: pxMascotLed .6s steps(2, end) infinite; }
+pd-mascot[state="printing"] .m-rig { animation: pxMascotBob .55s steps(2, end) infinite; }
+pd-mascot[state="printing"] .m-expr-happy { display: block; }
+pd-mascot[state="printing"] .m-paper { animation: pxMascotFeed .7s steps(3, end) infinite; }
+pd-mascot[state="printing"] .m-led { animation: pxMascotLed .5s steps(2, end) infinite; }
+pd-mascot[state="done"] .m-rig { animation: pxMascotJump .8s steps(2, end) 2; }
+pd-mascot[state="done"] .m-expr-happy,
+pd-mascot[state="done"] .m-fx-spark { display: block; }
+pd-mascot[state="done"] .m-fx-spark { animation: pxMascotLed .7s steps(2, end) infinite; }
+pd-mascot[state="error"] .m-rig { animation: pxMascotShake .24s steps(4, end) 2; }
+pd-mascot[state="error"] .m-expr-err,
+pd-mascot[state="error"] .m-fx-sweat { display: block; }
+pd-mascot[state="error"] .m-fx-sweat { animation: pxMascotBob .7s steps(2, end) infinite; }
+pd-mascot[state="error"] .m-led { fill: var(--px-error); animation: pxMascotLed .4s steps(2, end) infinite; }
+@keyframes pxMascotBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes pxMascotShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }
+@keyframes pxMascotFeed { 0% { transform: translateY(2px); } 60% { transform: translateY(-1px); } 100% { transform: translateY(2px); } }
+@keyframes pxMascotLook { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1px); } }
+@keyframes pxMascotFloat { 0% { transform: translateY(1px); opacity: .3; } 50% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-1px); opacity: .2; } }
+@keyframes pxMascotLed { 0%, 50% { opacity: 1; } 51%, 100% { opacity: .3; } }
+@keyframes pxMascotEyeOpen { 0%, 91% { opacity: 1; } 92%, 100% { opacity: 0; } }
+@keyframes pxMascotEyeShut { 0%, 91% { opacity: 0; } 92%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  pd-mascot *, pd-mascot *::before, pd-mascot *::after { animation: none !important; }
+  pd-mascot[state="idle"] .m-expr-blink { opacity: 0 !important; }
+}
+
+.mascot-register { display: block; margin-bottom: 14px; }
+.mascot-upload { display: block; width: max-content; margin: 2px auto 8px; }
+.status-card > #jobBot { display: block; width: max-content; margin: 8px auto 4px; }
+.login-card > #authBot { display: block; margin: 0 auto 14px; }
+.cold-start-box > pd-mascot { display: block; width: max-content; margin: 0 auto 10px; }
