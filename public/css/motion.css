@@ -250,3 +250,57 @@ p, .lead, .login-card > p, .status-card p, .empty-state p,
   .pill, .pd-chip { font-size: 0.75rem !important; }
   .sidebar h2 { font-size: 1.125rem !important; }
 }
+
+/* Soft depth layered beneath the original crisp pixel-edge shadows. */
+body {
+  background-image:
+    radial-gradient(ellipse at 9% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 38rem),
+    radial-gradient(ellipse at 96% 9%, color-mix(in srgb, var(--green) 7%, transparent), transparent 34rem),
+    radial-gradient(color-mix(in srgb, var(--line) 5%, transparent) 1px, transparent 1px) !important;
+  background-size: auto, auto, 8px 8px !important;
+}
+.shop-card, .login-card, .composer, .status-card, .sidebar-box,
+.queue-count, .job-card, .payment-box, .register-card,
+.pd-signin-card, .shop-settings, dialog {
+  box-shadow:
+    3px 3px 0 var(--pixel-shadow, var(--line)),
+    0 12px 28px rgba(48, 39, 27, .095),
+    inset 0 1px 0 rgba(255, 255, 255, .48) !important;
+}
+.feature-note span, .pd-chip, .optional-upi {
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--pixel-shadow, var(--line)) 76%, transparent),
+    0 4px 12px rgba(48, 39, 27, .055) !important;
+}
+.button:not(:active), button:not(:active), .icon-button:not(:active),
+.shop-actions .button:not(:active), .counter button:not(:active) {
+  box-shadow:
+    3px 3px 0 var(--pixel-shadow, var(--line)),
+    0 6px 14px color-mix(in srgb, var(--accent) 15%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .38) !important;
+}
+.login-card input, .register-field input, .payment-setup input,
+.rate-editor input, .drop-zone {
+  box-shadow: inset 0 1px 3px rgba(48, 39, 27, .055),
+    0 3px 10px rgba(48, 39, 27, .04);
+}
+.login-card input:focus, .register-field input:focus,
+.payment-setup input:focus, .rate-editor input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 4px 12px rgba(48, 39, 27, .08) !important;
+}
+::selection { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); color: var(--text); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shop-card, .login-card, .composer, .status-card,
+  .job-card, .register-card, .pd-signin-card {
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .shop-card:hover, .login-card:hover, .composer:hover,
+  .status-card:hover, .job-card:hover, .register-card:hover,
+  .pd-signin-card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      3px 5px 0 var(--pixel-shadow, var(--line)),
+      0 18px 36px rgba(48, 39, 27, .13),
+      inset 0 1px 0 rgba(255, 255, 255, .55) !important;
+  }
+}
