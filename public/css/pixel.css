@@ -80,9 +80,9 @@ h3 { font-size: 11px !important; }
 .brand-mark, .button, .icon-button, .shop-card, .login-card, .sidebar-box,
 .composer, .status-card, .payment-box, .queue-count, .job-card, .drop-zone,
 .payment-qr-preview, .payment-qr-row img, .queue-position, .feature-note span,
-.upload-icon, .segmented, .segment, .counter button, .rate-editor input,
-.login-card input, .payment-setup input, .register-field input, .register-card,
-dialog, #poster-canvas, .pd-book, .pd-book-page, .pd-book-leaf-face {
+  .upload-icon, .segmented, .segment, .counter button, .rate-editor input,
+  .login-card input, .payment-setup input, .register-field input, .register-card,
+  dialog, #poster-canvas {
   border-radius: 0 !important;
 }
 .shop-card, .login-card, .sidebar-box, .composer, .status-card, .payment-box,
