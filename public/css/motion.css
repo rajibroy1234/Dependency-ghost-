@@ -102,3 +102,16 @@ button:active,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Use the app's regular readable type while leaving the pixel artwork intact. */
+h1, h2, h3,
+.token, .queue-count strong, .job-token, .job-price, .rate-line b,
+.queue-position strong, .brand, .brand-mark,
+.button, button, .text-button, .back-link,
+.shop-settings > summary span, .pd-card-title, .paper-slot-brand,
+.register-field input[type="file"]::file-selector-button {
+  font-family: var(--sans, Arial, sans-serif) !important;
+  letter-spacing: normal !important;
+  -webkit-font-smoothing: antialiased !important;
+  text-rendering: optimizeLegibility !important;
+}
