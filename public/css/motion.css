@@ -103,67 +103,105 @@ button:active,
   }
 }
 
-/* One reusable pixel-grid PrintBot; its state is purely presentational. */
+/* Distinct pixel mascots stay planted in their layout and animate in place. */
 pd-mascot {
   display: inline-block;
   line-height: 0;
   user-select: none;
   vertical-align: middle;
-  animation: pxMascotRunTravel 1.2s steps(8, end) infinite;
   --px-body: color-mix(in srgb, var(--text, #1c1b18) 88%, var(--bg, #fffdf9));
   --px-highlight: color-mix(in srgb, var(--text, #1c1b18) 72%, var(--surface, #fffdf9));
   --px-error: var(--red, #c94a3d);
 }
-pd-mascot svg { display: block; image-rendering: pixelated; }
+pd-mascot svg { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
 pd-mascot .m-expr,
 pd-mascot .m-fx { display: none; }
-pd-mascot[state="idle"] .m-rig { animation: pxMascotBob 1.6s steps(2, end) infinite; }
+pd-mascot .m-rig { transform-box: fill-box; transform-origin: 50% 56%; }
+pd-mascot .m-paper { transform-box: fill-box; transform-origin: 50% 50%; }
+pd-mascot[state="idle"] .m-rig { animation: pxMascotRunInPlace .56s steps(2, end) infinite; }
 pd-mascot[state="idle"] .m-expr-idle { display: block; animation: pxMascotEyeOpen 3.6s steps(1, end) infinite; }
 pd-mascot[state="idle"] .m-expr-blink { display: block; animation: pxMascotEyeShut 3.6s steps(1, end) infinite; }
-pd-mascot[state="sleep"] .m-rig { animation: pxMascotBob 2.6s steps(2, end) infinite; }
+pd-mascot[state="sleep"] .m-rig { animation: pxMascotSleep 3s steps(2, end) infinite; }
 pd-mascot[state="sleep"] .m-expr-blink,
 pd-mascot[state="sleep"] .m-fx-zzz { display: block; }
-pd-mascot[state="sleep"] .m-fx-zzz { animation: pxMascotFloat 2s steps(3, end) infinite; }
+pd-mascot[state="sleep"] .m-fx-zzz { animation: pxMascotZzz 2.4s steps(3, end) infinite; }
 pd-mascot[state="sleep"] .m-led { opacity: .4; }
-pd-mascot[state="loading"] .m-expr-load { display: block; animation: pxMascotLook 1s steps(2, end) infinite; }
-pd-mascot[state="loading"] .m-paper { animation: pxMascotFeed .9s steps(3, end) infinite; }
-pd-mascot[state="loading"] .m-led { fill: var(--px-accent); animation: pxMascotLed .6s steps(2, end) infinite; }
-pd-mascot[state="printing"] .m-rig { animation: pxMascotBob .55s steps(2, end) infinite; }
+pd-mascot[state="loading"] .m-rig { animation: pxMascotWorking .72s steps(2, end) infinite; }
+pd-mascot[state="loading"] .m-expr-load { display: block; animation: pxMascotLook .8s steps(2, end) infinite; }
+pd-mascot[state="loading"] .m-paper { animation-duration: .9s; animation-timing-function: steps(3, end); animation-iteration-count: infinite; }
+pd-mascot[state="loading"] .m-led { fill: var(--px-accent); animation: pxMascotLed .72s steps(2, end) infinite; }
+pd-mascot[state="printing"] .m-rig { animation: pxMascotWorking .32s steps(2, end) infinite; }
 pd-mascot[state="printing"] .m-expr-happy { display: block; }
-pd-mascot[state="printing"] .m-paper { animation: pxMascotFeed .7s steps(3, end) infinite; }
+pd-mascot[state="printing"] .m-paper { animation-duration: .62s; animation-timing-function: steps(3, end); animation-iteration-count: infinite; }
 pd-mascot[state="printing"] .m-led { animation: pxMascotLed .5s steps(2, end) infinite; }
-pd-mascot[state="done"] .m-rig { animation: pxMascotJump .8s steps(2, end) 2; }
+pd-mascot[state="done"] .m-rig { animation: pxMascotJump .72s steps(2, end) 2; }
 pd-mascot[state="done"] .m-expr-happy,
 pd-mascot[state="done"] .m-fx-spark { display: block; }
-pd-mascot[state="done"] .m-fx-spark { animation: pxMascotLed .7s steps(2, end) infinite; }
+pd-mascot[state="done"] .m-fx-spark { animation: pxMascotSpark .7s steps(2, end) infinite; }
 pd-mascot[state="error"] .m-rig { animation: pxMascotShake .24s steps(4, end) 2; }
 pd-mascot[state="error"] .m-expr-err,
 pd-mascot[state="error"] .m-fx-sweat { display: block; }
-pd-mascot[state="error"] .m-fx-sweat { animation: pxMascotBob .7s steps(2, end) infinite; }
+pd-mascot[state="error"] .m-fx-sweat { animation: pxMascotSweat .7s steps(2, end) infinite; }
 pd-mascot[state="error"] .m-led { fill: var(--px-error); animation: pxMascotLed .4s steps(2, end) infinite; }
-/* Every state travels in a short pixel-snapped loop and finishes at its origin. */
-pd-mascot .m-foot-left { animation: pxMascotFootLeft .2s steps(2, end) infinite; }
-pd-mascot .m-foot-right { animation: pxMascotFootRight .2s steps(2, end) infinite; }
-@keyframes pxMascotRunTravel {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(14%); }
-  50% { transform: translateX(0); }
-  75% { transform: translateX(-14%); }
-}
-@keyframes pxMascotFootLeft { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-1px, -1px); } }
-@keyframes pxMascotFootRight { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } }
-@keyframes pxMascotBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+pd-mascot .m-foot-left,
+pd-mascot .m-foot-right { transform-box: fill-box; transform-origin: center; }
+pd-mascot[state="idle"] .m-foot-left,
+pd-mascot[state="loading"] .m-foot-left,
+pd-mascot[state="printing"] .m-foot-left { animation: pxMascotFootLeft .28s steps(2, end) infinite; }
+pd-mascot[state="idle"] .m-foot-right,
+pd-mascot[state="loading"] .m-foot-right,
+pd-mascot[state="printing"] .m-foot-right { animation: pxMascotFootRight .28s steps(2, end) infinite; }
+
+/* Character-specific palettes and gestures. */
+pd-mascot[variant="guard"] { --px-accent: var(--px-sage); }
+pd-mascot[variant="builder"] { --px-accent: var(--px-terracotta); }
+pd-mascot[variant="sleepy"] { --px-accent: #8b8172; }
+pd-mascot[variant="gear"] { --px-accent: #5e9d86; --px-sage: #c46b4f; }
+pd-mascot[variant="courier"] { --px-accent: #c46b4f; }
+pd-mascot[variant="receipt"] { --px-accent: #9a795f; }
+pd-mascot[variant="guard"][state="idle"] .m-rig { animation-name: pxMascotGuardIdle; }
+pd-mascot[variant="builder"][state="idle"] .m-rig { animation-name: pxMascotBuilderIdle; }
+pd-mascot[variant="gear"][state="idle"] .m-rig { animation-name: pxMascotGearIdle; }
+pd-mascot[variant="courier"][state="idle"] .m-rig { animation-name: pxMascotCourierIdle; }
+pd-mascot[variant="receipt"][state="idle"] .m-rig { animation-name: pxMascotReceiptIdle; }
+pd-mascot[variant="guard"] .m-paper { animation: pxMascotGuardBadge 2.6s steps(2, end) infinite; }
+pd-mascot[variant="builder"] .m-paper { animation: pxMascotBlueprint 1.8s steps(2, end) infinite; }
+pd-mascot[variant="sleepy"] .m-paper { animation: pxMascotSleepSheet 3.2s steps(2, end) infinite; }
+pd-mascot[variant="gear"] .m-paper { animation: pxMascotGearTurn 1.5s steps(4, end) infinite; }
+pd-mascot[variant="courier"] .m-paper { animation: pxMascotParcel 0.64s steps(2, end) infinite; }
+pd-mascot[variant="receipt"] .m-paper { animation: pxMascotReceiptFeed 1.2s steps(3, end) infinite; }
+pd-mascot[state="loading"] .m-paper { animation-duration: .72s; }
+pd-mascot[state="printing"] .m-paper { animation-duration: .42s; }
+
+/* Every travel/motion loop starts and ends at the same transform to avoid snapping. */
+@keyframes pxMascotRunInPlace { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotFootLeft { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(0, -1px); } 50% { transform: translate(1px, 0); } 75% { transform: translate(1px, -1px); } }
+@keyframes pxMascotFootRight { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(0, 0); } 50% { transform: translate(-1px, 0); } 75% { transform: translate(-1px, -1px); } }
+@keyframes pxMascotGuardIdle { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-1px) rotate(1deg); } }
+@keyframes pxMascotBuilderIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes pxMascotGearIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotCourierIdle { 0%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(-1px); } }
+@keyframes pxMascotReceiptIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotSleep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+@keyframes pxMascotWorking { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 @keyframes pxMascotJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes pxMascotShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }
-@keyframes pxMascotFeed { 0% { transform: translateY(2px); } 60% { transform: translateY(-1px); } 100% { transform: translateY(2px); } }
 @keyframes pxMascotLook { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1px); } }
-@keyframes pxMascotFloat { 0% { transform: translateY(1px); opacity: .3; } 50% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-1px); opacity: .2; } }
+@keyframes pxMascotZzz { 0%, 100% { transform: translateY(1px); opacity: .25; } 50% { transform: translateY(-1px); opacity: 1; } }
 @keyframes pxMascotLed { 0%, 50% { opacity: 1; } 51%, 100% { opacity: .3; } }
+@keyframes pxMascotSpark { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes pxMascotSweat { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(1px); opacity: 1; } }
+@keyframes pxMascotGuardBadge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotBlueprint { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-1px, -1px); } }
+@keyframes pxMascotSleepSheet { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+@keyframes pxMascotGearTurn { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
+@keyframes pxMascotParcel { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -1px); } }
+@keyframes pxMascotReceiptFeed { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
 @keyframes pxMascotEyeOpen { 0%, 91% { opacity: 1; } 92%, 100% { opacity: 0; } }
 @keyframes pxMascotEyeShut { 0%, 91% { opacity: 0; } 92%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  pd-mascot { animation: none !important; }
-  pd-mascot *, pd-mascot *::before, pd-mascot *::after { animation: none !important; }
+  pd-mascot,
+  pd-mascot *, pd-mascot *::before, pd-mascot *::after { animation: none !important; transition: none !important; }
   pd-mascot[state="idle"] .m-expr-blink { opacity: 0 !important; }
 }
 

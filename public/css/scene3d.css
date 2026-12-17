@@ -9,7 +9,7 @@ pd-printer-scene {
   position: relative;
   display: block;
   width: min(100%, 430px);
-  height: 250px;
+  height: 150px;
   margin-inline: auto;
   overflow: visible;
   perspective: 950px;
@@ -17,12 +17,12 @@ pd-printer-scene {
   isolation: isolate;
   pointer-events: auto;
 }
-pd-printer-scene[variant="hero"] { height: 276px; margin-block: 4px 14px; }
+pd-printer-scene[variant="hero"] { height: 186px; margin-block: 4px 14px; }
 pd-printer-scene[variant="login"],
-pd-printer-scene[variant="register"] { width: min(100%, 300px); height: 166px; }
-pd-printer-scene[variant="queue"] { width: min(100%, 340px); height: 190px; }
+pd-printer-scene[variant="register"] { width: min(100%, 300px); height: 120px; }
+pd-printer-scene[variant="queue"] { width: min(100%, 340px); height: 132px; }
 pd-printer-scene[variant="upload"],
-pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
+pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 126px; }
 .pd3d-stage {
   position: absolute;
   inset: 0;
@@ -41,8 +41,8 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
   position: absolute;
   left: 50%;
   bottom: 8%;
-  width: 82%;
-  height: 55%;
+  width: 72%;
+  height: 38%;
   opacity: .42;
   background-image: linear-gradient(color-mix(in srgb, var(--pd3d-line) 44%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--pd3d-line) 44%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
@@ -53,8 +53,8 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
   position: absolute;
   left: 50%;
   bottom: 14%;
-  width: 60%;
-  height: 24px;
+  width: 90px;
+  height: 16px;
   background: color-mix(in srgb, var(--pd3d-ink) 23%, transparent);
   filter: blur(11px);
   transform: translateX(-50%) rotateX(68deg) translateZ(-4px);
@@ -65,11 +65,21 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
   z-index: 2;
   top: 49%;
   left: 50%;
-  width: 176px;
-  height: 108px;
+  width: 104px;
+  height: 96px;
   transform-style: preserve-3d;
-  transform: translate(-50%, -50%) rotateX(-12deg) rotateY(-26deg) scale(var(--pd3d-scale, 1));
+  transform: translate(-50%, -50%) rotateX(-8deg) rotateY(-14deg) scale(var(--pd3d-scale, 1));
   animation: pd3dFloat 4.8s ease-in-out infinite;
+}
+.pd3d-scene-mascot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 72px;
+  height: 72px;
+  transform: translate(-50%, -56%) translateZ(20px);
+  filter: drop-shadow(3px 4px 0 color-mix(in srgb, var(--pd3d-ink) 40%, transparent));
 }
 .pd3d-face {
   position: absolute;
@@ -192,16 +202,16 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
   z-index: 1;
   top: 8%;
   left: 50%;
-  width: 64px;
-  height: 82px;
-  padding: 13px 9px;
+  width: 34px;
+  height: 46px;
+  padding: 7px 5px;
   border: 2px solid var(--pd3d-ink);
   background: linear-gradient(135deg, var(--pd3d-surface), var(--pd3d-recess));
   box-shadow: 4px 5px 0 color-mix(in srgb, var(--pd3d-ink) 20%, transparent);
   transform: translateX(-50%) translateZ(54px) rotateX(-8deg);
   animation: pd3dFeed 3.4s steps(8, end) infinite;
 }
-.pd3d-paper i { display: block; width: 100%; height: 3px; margin-bottom: 6px; background: color-mix(in srgb, var(--pd3d-ink) 18%, transparent); }
+.pd3d-paper i { display: block; width: 100%; height: 2px; margin-bottom: 4px; background: color-mix(in srgb, var(--pd3d-ink) 18%, transparent); }
 .pd3d-paper i:nth-child(2) { width: 74%; background: color-mix(in srgb, var(--pd3d-accent) 74%, var(--pd3d-surface)); }
 .pd3d-paper i:nth-child(3) { width: 88%; }
 .pd3d-paper i:nth-child(4) { width: 57%; }
@@ -255,15 +265,15 @@ pd-printer-scene[variant="ticket"] { width: min(100%, 300px); height: 170px; }
 @keyframes pd3dStamp { 0%, 100% { opacity: .65; transform: translate3d(0,0,84px) scale(1); } 50% { opacity: 1; transform: translate3d(0,-5px,84px) scale(1.15); } }
 
 @media (max-width: 700px) {
-  pd-printer-scene[variant="hero"] { height: 216px; margin-block: 0 4px; }
-  pd-printer-scene[variant="login"], pd-printer-scene[variant="register"] { height: 144px; }
-  pd-printer-scene[variant="queue"] { height: 160px; }
-  pd-printer-scene[variant="upload"], pd-printer-scene[variant="ticket"] { height: 145px; }
+  pd-printer-scene[variant="hero"] { height: 166px; margin-block: 0 4px; }
+  pd-printer-scene[variant="login"], pd-printer-scene[variant="register"] { height: 108px; }
+  pd-printer-scene[variant="queue"] { height: 116px; }
+  pd-printer-scene[variant="upload"], pd-printer-scene[variant="ticket"] { height: 112px; }
   .pd3d-model { --pd3d-scale: .83; }
 }
 @media (max-width: 380px) {
-  pd-printer-scene[variant="hero"] { height: 188px; }
-  pd-printer-scene[variant="queue"] { height: 142px; }
+  pd-printer-scene[variant="hero"] { height: 150px; }
+  pd-printer-scene[variant="queue"] { height: 104px; }
   .pd3d-model { --pd3d-scale: .72; }
 }
 @media (prefers-reduced-motion: reduce) {

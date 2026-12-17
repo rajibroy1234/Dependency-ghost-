@@ -1,9 +1,14 @@
-/* Reusable 3D printer diorama; decorative only and safe to omit if JS is unavailable. */
+/* Reusable 3D pixel-mascot diorama; decorative only. */
 (() => {
+  const SCENE_MASCOTS = { hero: 'courier', login: 'sleepy', register: 'gear', queue: 'receipt', upload: 'guard', ticket: 'builder' };
+
   class PdPrinterScene extends HTMLElement {
     connectedCallback() {
       if (this.dataset.ready) return;
       this.dataset.ready = 'true';
+      const scene = this.getAttribute('variant') || 'hero';
+      const mascot = SCENE_MASCOTS[scene] || 'builder';
+      const size = scene === 'hero' ? 72 : scene === 'queue' ? 64 : 56;
       this.innerHTML = `
         <div class="pd3d-stage">
           <div class="pd3d-aura"></div>
@@ -11,18 +16,7 @@
           <div class="pd3d-shadow"></div>
           <div class="pd3d-paper" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <div class="pd3d-model">
-            <div class="pd3d-face pd3d-front">
-              <span class="pd3d-name">PRINTDROP</span>
-              <span class="pd3d-screen"><b>READY</b><i></i></span>
-              <span class="pd3d-led"></span>
-              <span class="pd3d-slot"></span>
-              <span class="pd3d-tray"></span>
-            </div>
-            <div class="pd3d-face pd3d-side"></div>
-            <div class="pd3d-face pd3d-back"></div>
-            <div class="pd3d-face pd3d-left"></div>
-            <div class="pd3d-face pd3d-top"></div>
-            <div class="pd3d-face pd3d-bottom"></div>
+            <pd-mascot class="pd3d-scene-mascot" variant="${mascot}" state="idle" size="${size}"></pd-mascot>
           </div>
           <div class="pd3d-slip" aria-hidden="true"></div>
           <div class="pd3d-cube" aria-hidden="true"></div>
